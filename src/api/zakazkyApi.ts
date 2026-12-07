@@ -1,0 +1,740 @@
+import { dbs } from '../dbs/database';
+import {
+  Pozadavek,
+  SessionData,
+  SimulovanyEmail,
+  Uzivatel,
+  Zakazka,
+  Zakaznik,
+} from '../types/domain';
+import { authGuard } from './authGuard';
+import { serviceTasks } from './serviceTasks';
+import { stavovyAutomat } from './stavovyAutomat';
+
+export interface PrehledProRoliDto {
+  virtualni_cas: string;
+  zakazky: Zakazka[];
+  zakaznici: Zakaznik[];
+  uzivatele: Uzivatel[];
+  emaily: SimulovanyEmail[];
+  notifikace: ReturnType<typeof dbs.ziskejNotifikace>;
+}
+
+export interface DetailZakazkyDto {
+  zakazka: Zakazka;
+  zakaznik: Zakaznik | undefined;
+  manazer: Uzivatel | undefined;
+  vyvojar: Uzivatel | undefined;
+  pozorovatele: Uzivatel[];
+  pozadavky: Pozadavek[];
+  schuzky: ReturnType<typeof dbs.ziskejSchuzky>;
+  zaznamy_schuzek: ReturnType<typeof dbs.ziskejZaznamySchuzek>;
+  zaznamy_pozorovani: ReturnType<typeof dbs.ziskejZaznamyPozorovani>;
+  emaily: SimulovanyEmail[];
+}
+
+/**
+ * Veřejná API vrstva. Odděluje pohledy a akce od přímého přístupu do `dbs`
+ * a vynucuje kontrolu oprávnění (RBAC), stavový automat a servisní úlohy.
+ */
+export const zakazkyApi = {
+  ziskejUctyProPrihlaseni(): { uzivatele: Uzivatel[]; zakaznici: Zakaznik[] } {
+    return {
+      uzivatele: dbs.ziskejUzivatele(),
+      zakaznici: dbs.ziskejZakazniky(),
+    };
+  },
+
+  ziskejPrehledProRoli(relace: SessionData | null): PrehledProRoliDto {
+    const platnaRelace = authGuard.vyzadujPrihlaseni(relace);
+    const vsechnyZakazky = dbs.ziskejZakazky();
+    const tymy = dbs.ziskejPozorovaciTymy();
+
+    const viditelneZakazky = vsechnyZakazky.filter((z) => {
+      if (platnaRelace.role === 'MANAZER') return true;
+      if (platnaRelace.role === 'VYVOJAR') return z.id_vyvojare === platnaRelace.id_subjektu;
+      if (platnaRelace.role === 'POZOROVATEL') {
+        return tymy.some(
+          (t) => t.id_zakazky === z.id_zakazky && t.id_uzivatele === platnaRelace.id_subjektu
+        );
+      }
+      if (platnaRelace.role === 'ZAKAZNIK') return z.id_zakaznika === platnaRelace.id_subjektu;
+      return false;
+    });
+
+    const viditelneEmaily =
+      platnaRelace.role === 'ZAKAZNIK'
+        ? dbs.ziskejEmaily().filter((e) => e.id_zakaznika === platnaRelace.id_subjektu)
+        : platnaRelace.role === 'MANAZER'
+        ? dbs.ziskejEmaily()
+        : [];
+
+    const notifikace = dbs
+      .ziskejNotifikace()
+      .filter((n) => n.pro_roli === platnaRelace.role);
+
+    return {
+      virtualni_cas: dbs.ziskejVirtualniCas(),
+      zakazky: viditelneZakazky,
+      zakaznici: dbs.ziskejZakazniky(),
+      uzivatele: dbs.ziskejUzivatele(),
+      emaily: viditelneEmaily,
+      notifikace,
+    };
+  },
+
+  ziskejDetailZakazky(relace: SessionData | null, idZakazky: string): DetailZakazkyDto {
+    const platnaRelace = authGuard.vyzadujPrihlaseni(relace);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) {
+      throw new Error(`Zakázka "${idZakazky}" nebyla nalezena.`);
+    }
+
+    const tymy = dbs.ziskejPozorovaciTymy();
+    authGuard.overPristupKZakazce(platnaRelace, zakazka, tymy);
+
+    const uzivatele = dbs.ziskejUzivatele();
+    const idPozorovatelu = tymy
+      .filter((t) => t.id_zakazky === idZakazky)
+      .map((t) => t.id_uzivatele);
+
+    // Oddělení dat podle role: Zákazník nevidí interní schůzky oddělení ani interní poznámky pozorovatelů
+    const jeZakaznik = platnaRelace.role === 'ZAKAZNIK';
+    const jePozorovatel = platnaRelace.role === 'POZOROVATEL';
+
+    const schuzky = jeZakaznik ? [] : dbs.ziskejSchuzky(idZakazky);
+    const zaznamySchuzek = jeZakaznik
+      ? []
+      : dbs.ziskejZaznamySchuzek(schuzky.map((s) => s.id_schuzky));
+
+    const zaznamyPozorovani = jeZakaznik ? [] : dbs.ziskejZaznamyPozorovani(idZakazky);
+
+    // Pozorovatel nevidí finanční a časové odhady
+    const pozadavky = jePozorovatel ? [] : dbs.ziskejPozadavky(idZakazky);
+
+    const emaily =
+      platnaRelace.role === 'ZAKAZNIK' || platnaRelace.role === 'MANAZER'
+        ? dbs.ziskejEmaily().filter((e) => e.id_zakazky === idZakazky)
+        : [];
+
+    return {
+      zakazka,
+      zakaznik: dbs.najdiZakaznika(zakazka.id_zakaznika),
+      manazer: uzivatele.find((u) => u.id_uzivatele === zakazka.id_manazera),
+      vyvojar: uzivatele.find((u) => u.id_uzivatele === zakazka.id_vyvojare),
+      pozorovatele: uzivatele.filter((u) => idPozorovatelu.includes(u.id_uzivatele)),
+      pozadavky,
+      schuzky,
+      zaznamy_schuzek: zaznamySchuzek,
+      zaznamy_pozorovani: zaznamyPozorovani,
+      emaily,
+    };
+  },
+
+  overPristupKToBeModelu(relace: SessionData | null): void {
+    // Pouze Vývojář (primární požadavek) a Manažer mají přístup k TO-BE modelu
+    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+  },
+
+  // --- REQ-F-01: Zahájení procesu na základě mandátu ---
+  vytvorZakazkuZMandatu(
+    relace: SessionData | null,
+    vstup: {
+      nazev: string;
+      id_zakaznika: string;
+      id_vyvojare: string;
+      id_pozorovatele: string;
+      termin_pozorovani: string;
+      popis_mandatu: string;
+    }
+  ): Zakazka {
+    const manazer = authGuard.vyzadujRole(relace, ['MANAZER']);
+    if (!vstup.nazev.trim()) {
+      throw new Error('Název zakázky je povinný.');
+    }
+    const zakaznik = dbs.najdiZakaznika(vstup.id_zakaznika);
+    if (!zakaznik) {
+      throw new Error('Vybraný zákazník neexistuje.');
+    }
+
+    const cislo = String(dbs.ziskejZakazky().length + 1).padStart(3, '0');
+    const novaZakazka: Zakazka = {
+      id_zakazky: `ZAK-${cislo}`,
+      nazev: vstup.nazev.trim(),
+      id_zakaznika: vstup.id_zakaznika,
+      id_manazera: manazer.id_subjektu,
+      id_vyvojare: vstup.id_vyvojare,
+      zjistene_problemy: '',
+      stav: 'Nová',
+      pocet_kol_uprav: 0,
+      specifikace_zadani: vstup.popis_mandatu.trim() || 'Mandát k analýze a sběru požadavků.',
+      casovy_odhad_hodiny: 0,
+      odhad_zdroju: '',
+      datum_zmeny_stavu: dbs.ziskejVirtualniCas(),
+      termin_pozorovani: vstup.termin_pozorovani,
+      schuzka_oddeleni_dokoncena: false,
+      priprava_pozorovani_dokoncena: false,
+      pozorovani_dokonceno: false,
+      upozorneni_3dny_odeslano: false,
+      upominka_24h_odeslana: false,
+    };
+
+    dbs.ulozZakazku(novaZakazka);
+    dbs.priradPozorovatele({
+      id_uzivatele: vstup.id_pozorovatele,
+      id_zakazky: novaZakazka.id_zakazky,
+    });
+
+    serviceTasks.odesliEmail(
+      novaZakazka.id_zakazky,
+      zakaznik.id_zakaznika,
+      zakaznik.email,
+      `Zahájení sběru požadavků (${novaZakazka.id_zakazky})`,
+      `Dobrý den, založili jsme zakázku "${novaZakazka.nazev}" na základě obdrženého mandátu.`,
+      'INFO',
+      true
+    );
+
+    return novaZakazka;
+  },
+
+  // --- REQ-F-02 / UC-01: Sjednání schůzky ---
+  sjednejSchuzku(
+    relace: SessionData | null,
+    vstup: {
+      id_zakazky: string;
+      nazev: string;
+      popis: string;
+      termin: string;
+      typ_schuzky: 'UVODNI_ZAKAZNIK' | 'ZASTUPCI_ODDELENI' | 'FINALNI_ZAKAZNIK' | 'OSTATNI';
+    }
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+    const zakazka = dbs.najdiZakazku(vstup.id_zakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+
+    dbs.ulozSchuzku({
+      id_schuzky: `SCH-${Date.now()}`,
+      id_zakazky: vstup.id_zakazky,
+      nazev: vstup.nazev.trim(),
+      popis: vstup.popis.trim(),
+      termin: vstup.termin,
+      stav: 'plánovaná',
+      typ_schuzky: vstup.typ_schuzky,
+    });
+  },
+
+  // --- REQ-F-03 / UC-02 & REQ-F-04 / UC-03: Provedení schůzky ---
+  provedSchuzku(
+    relace: SessionData | null,
+    idZakazky: string,
+    idSchuzky: string,
+    zapisPrubehu: string
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+
+    const schuzka = dbs.ziskejSchuzky(idZakazky).find((s) => s.id_schuzky === idSchuzky);
+    if (!schuzka) throw new Error('Schůzka nenalezena.');
+    if (!zapisPrubehu.trim()) {
+      throw new Error('Zápis z průběhu schůzky je povinný (akceptační kritérium UC-02/UC-03).');
+    }
+
+    schuzka.stav = 'provedená';
+    dbs.ulozSchuzku(schuzka);
+
+    dbs.pridejZaznamSchuzky({
+      id_zaznamu_ze_schuzky: `ZAP-${Date.now()}`,
+      id_schuzky: schuzka.id_schuzky,
+      datum_schuzky: dbs.ziskejVirtualniCas(),
+      popis_prubehu: zapisPrubehu.trim(),
+    });
+
+    // UC-02: Po dokončení úvodní schůzky se zakázka přepne do stavu "V realizaci" (2 paralelní větve)
+    if (schuzka.typ_schuzky === 'UVODNI_ZAKAZNIK' && zakazka.stav === 'Nová') {
+      stavovyAutomat.overPrechod(zakazka.stav, 'V realizaci');
+      zakazka.stav = 'V realizaci';
+      zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    }
+
+    // UC-03: Dokončení první paralelní větve (schůzka se zástupci oddělení)
+    if (schuzka.typ_schuzky === 'ZASTUPCI_ODDELENI') {
+      zakazka.schuzka_oddeleni_dokoncena = true;
+    }
+
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- Paralelní větev 2 po UC-02: Příprava na on-site pozorování ---
+  dokonciPripravuPozorovani(relace: SessionData | null, idZakazky: string): void {
+    authGuard.vyzadujRole(relace, ['MANAZER', 'POZOROVATEL']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    if (zakazka.stav !== 'V realizaci') {
+      throw new Error('Přípravu pozorování lze dokončit pouze u zakázky ve stavu "V realizaci".');
+    }
+    zakazka.priprava_pozorovani_dokoncena = true;
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- REQ-F-05 / UC-04: Evidence výsledků on-site pozorování ---
+  pridejZaznamZPozorovani(
+    relace: SessionData | null,
+    idZakazky: string,
+    popisZjisteni: string
+  ): void {
+    const pozorovatel = authGuard.vyzadujRole(relace, ['POZOROVATEL']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(pozorovatel, zakazka, dbs.ziskejPozorovaciTymy());
+
+    if (zakazka.stav !== 'V realizaci') {
+      throw new Error('Záznamy z pozorování lze přidávat pouze ve stavu "V realizaci".');
+    }
+    if (!zakazka.schuzka_oddeleni_dokoncena || !zakazka.priprava_pozorovani_dokoncena) {
+      throw new Error(
+        'Vstupní podmínka UC-04 není splněna: Musí být dokončena schůzka se zástupci oddělení i příprava na pozorování.'
+      );
+    }
+    if (!popisZjisteni.trim()) {
+      throw new Error('Popis zjištění z pozorování nesmí být prázdný.');
+    }
+
+    dbs.pridejZaznamPozorovani({
+      id_zaznamu_z_pozorovani: `POZOR-${Date.now()}`,
+      id_zakazky: idZakazky,
+      datum_porizeni: dbs.ziskejVirtualniCas(),
+      popis_zjisteni: popisZjisteni.trim(),
+      autor_id: pozorovatel.id_subjektu,
+    });
+  },
+
+  // --- UC-04 alt 1a / REQ-F-21: Informování manažera o průběhu / skluzu pozorování ---
+  upozorniManazeraNaSkluz(
+    relace: SessionData | null,
+    idZakazky: string,
+    zprava: string
+  ): void {
+    const pozorovatel = authGuard.vyzadujRole(relace, ['POZOROVATEL']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(pozorovatel, zakazka, dbs.ziskejPozorovaciTymy());
+
+    dbs.pridejNotifikaci({
+      id_notifikace: `NOT-${Date.now()}`,
+      id_zakazky: idZakazky,
+      pro_roli: 'MANAZER',
+      text: `Hlášení pozorovacího týmu (${pozorovatel.jmeno}) u ${idZakazky}: ${
+        zprava.trim() || 'Pozorování se nestihne dle plánu, doporučujeme požádat zákazníka o prodloužení.'
+      }`,
+      datum: dbs.ziskejVirtualniCas(),
+      precteno: false,
+    });
+  },
+
+  // --- REQ-F-06: Požádání zákazníka o více času na pozorování ---
+  pozadejOProdlouzeniPozorovani(
+    relace: SessionData | null,
+    idZakazky: string,
+    novyTermin: string,
+    duvod: string
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
+    if (!zakaznik) throw new Error('Zákazník nenalezen.');
+
+    serviceTasks.odesliEmail(
+      idZakazky,
+      zakaznik.id_zakaznika,
+      zakaznik.email,
+      `Žádost o prodloužení termínu pozorování (${idZakazky})`,
+      `Dobrý den, žádáme o prodloužení termínu on-site pozorování pro zakázku "${zakazka.nazev}" do ${novyTermin}. Důvod: ${duvod}`,
+      'PRODLOUZENI_POZOROVANI',
+      false,
+      novyTermin
+    );
+  },
+
+  // --- REQ-F-07, REQ-F-08, REQ-F-22: Rozhodnutí zákazníka o prodloužení pozorování ---
+  rozhodniOProdlouzeniPozorovani(
+    relace: SessionData | null,
+    idZakazky: string,
+    idEmailu: string,
+    schvaleno: boolean,
+    novyTermin?: string
+  ): void {
+    const klient = authGuard.vyzadujRole(relace, ['ZAKAZNIK']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(klient, zakazka, []);
+
+    dbs.oznacEmailVyrizeny(idEmailu);
+
+    if (schvaleno && novyTermin) {
+      zakazka.termin_pozorovani = novyTermin;
+      zakazka.upozorneni_3dny_odeslano = false;
+      dbs.ulozZakazku(zakazka);
+    }
+
+    dbs.pridejNotifikaci({
+      id_notifikace: `NOT-${Date.now()}`,
+      id_zakazky: idZakazky,
+      pro_roli: 'MANAZER',
+      text: schvaleno
+        ? `Zákazník SCHVÁLIL prodloužení pozorování u ${idZakazky} do ${novyTermin} (REQ-F-08).`
+        : `Zákazník ZAMÍTL prodloužení pozorování u ${idZakazky} (REQ-F-22).`,
+      datum: dbs.ziskejVirtualniCas(),
+      precteno: false,
+    });
+  },
+
+  // --- REQ-F-27 / UC-04: Dokončení on-site pozorování ---
+  dokonciPozorovani(relace: SessionData | null, idZakazky: string): void {
+    const pozorovatel = authGuard.vyzadujRole(relace, ['POZOROVATEL']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(pozorovatel, zakazka, dbs.ziskejPozorovaciTymy());
+
+    if (dbs.ziskejZaznamyPozorovani(idZakazky).length === 0) {
+      throw new Error('Před dokončením pozorování musí být evidován alespoň jeden záznam.');
+    }
+
+    zakazka.pozorovani_dokonceno = true;
+    dbs.ulozZakazku(zakazka);
+
+    // REQ-F-19: Informování zákazníka o dokončení pozorování
+    const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
+    if (zakaznik) {
+      serviceTasks.odesliEmail(
+        idZakazky,
+        zakaznik.id_zakaznika,
+        zakaznik.email,
+        `On-site pozorování bylo dokončeno (${idZakazky})`,
+        `Dobrý den, pozorovací tým úspěšně dokončil on-site pozorování provozu pro zakázku "${zakazka.nazev}". Nyní přistupujeme ke kompletaci požadavků.`,
+        'INFO',
+        true
+      );
+    }
+  },
+
+  // --- REQ-F-14 / UC-10: Zhodnocení rozsahu dodatečných úprav (v kole úprav) ---
+  zhodnotRozsahDodatecnychUprav(
+    relace: SessionData | null,
+    idZakazky: string,
+    hodnoceniUprav: string
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    if (zakazka.stav !== 'V realizaci' || zakazka.pocet_kol_uprav === 0) {
+      throw new Error('Hodnocení dodatečných úprav se provádí po vrácení zadání zákazníkem.');
+    }
+    zakazka.zjistene_problemy = `Kolo úprav #${zakazka.pocet_kol_uprav}: ${hodnoceniUprav.trim()}`;
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- REQ-F-11 / UC-05: Společné zkompletování požadavků ---
+  zkompletujPozadavky(relace: SessionData | null, idZakazky: string): void {
+    authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    if (!zakazka.pozorovani_dokonceno) {
+      throw new Error('Nelze kompletovat požadavky před dokončením on-site pozorování.');
+    }
+
+    stavovyAutomat.overPrechod(zakazka.stav, 'Zkompletována s možnými nedostatky');
+    zakazka.stav = 'Zkompletována s možnými nedostatky';
+    zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- REQ-F-10 / UC-06: Společné posouzení úplnosti a proveditelnosti ---
+  posouditUplnostAProveditelnost(
+    relace: SessionData | null,
+    idZakazky: string,
+    zjisteneProblemy: string
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+
+    stavovyAutomat.overPrechod(zakazka.stav, 'Kompletní po úpravě');
+    zakazka.stav = 'Kompletní po úpravě';
+    zakazka.zjistene_problemy = zjisteneProblemy.trim() || 'Bez kritických rozporů.';
+    zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- UC-07: Společná schůzka se zákazníkem po zkompletování ---
+  provedSpolecnouSchuzkuSeZakaznikem(
+    relace: SessionData | null,
+    idZakazky: string,
+    zapis: string
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+
+    stavovyAutomat.overPrechod(zakazka.stav, 'Ve finální verzi ladění');
+    const idSchuzky = `SCH-${Date.now()}`;
+    dbs.ulozSchuzku({
+      id_schuzky: idSchuzky,
+      id_zakazky: idZakazky,
+      nazev: 'Společná konzultační schůzka se zákazníkem (UC-07)',
+      popis: 'Konzultace zkompletovaných požadavků před finálním laděním.',
+      termin: dbs.ziskejVirtualniCas(),
+      stav: 'provedená',
+      typ_schuzky: 'FINALNI_ZAKAZNIK',
+    });
+    dbs.pridejZaznamSchuzky({
+      id_zaznamu_ze_schuzky: `ZAP-${Date.now()}`,
+      id_schuzky: idSchuzky,
+      datum_schuzky: dbs.ziskejVirtualniCas(),
+      popis_prubehu: zapis.trim() || 'Požadavky odsouhlaseny k finálnímu doladění.',
+    });
+
+    zakazka.stav = 'Ve finální verzi ladění';
+    zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- REQ-F-09 / UC-08: Společné doladění zadání a požadavků ---
+  doladZadaniAPozadavky(
+    relace: SessionData | null,
+    idZakazky: string,
+    specifikaceZadani: string
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+
+    stavovyAutomat.overPrechod(zakazka.stav, 'Čeká na vypracování odhadů');
+    zakazka.specifikace_zadani = specifikaceZadani.trim() || zakazka.specifikace_zadani;
+    zakazka.stav = 'Čeká na vypracování odhadů';
+    zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- REQ-F-12 / UC-09: Správa požadavků a odhadů vývojářem ---
+  ulozPozadavekAOdhad(
+    relace: SessionData | null,
+    idZakazky: string,
+    vstup: {
+      nazev: string;
+      priorita: 'M' | 'S' | 'C';
+      je_funkcni: boolean;
+      odhad_casu: number;
+      odhad_nakladu: number;
+    }
+  ): void {
+    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    if (!vstup.nazev.trim()) {
+      throw new Error('Název požadavku nesmí být prázdný.');
+    }
+
+    dbs.ulozPozadavek({
+      id_pozadavku: `POZ-${Date.now()}`,
+      id_zakazky: idZakazky,
+      nazev: vstup.nazev.trim(),
+      priorita: vstup.priorita,
+      je_funkcni: vstup.je_funkcni,
+      odhad_casu: Math.max(0, Number(vstup.odhad_casu) || 0),
+      odhad_nakladu: Math.max(0, Number(vstup.odhad_nakladu) || 0),
+    });
+  },
+
+  smazPozadavek(relace: SessionData | null, idZakazky: string, idPozadavku: string): void {
+    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    dbs.smazPozadavek(idPozadavku);
+  },
+
+  dokonciVypracovaniOdhadu(
+    relace: SessionData | null,
+    idZakazky: string,
+    odhadZdroju: string
+  ): void {
+    const vyvojar = authGuard.vyzadujRole(relace, ['VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(vyvojar, zakazka, []);
+
+    const pozadavky = dbs.ziskejPozadavky(idZakazky);
+    if (pozadavky.length === 0) {
+      throw new Error('Před dokončením odhadů musí zakázka obsahovat alespoň jeden požadavek.');
+    }
+
+    const soucetHodin = pozadavky.reduce((acc, p) => acc + p.odhad_casu, 0);
+    stavovyAutomat.overPrechod(zakazka.stav, 'Čeká na odeslání');
+    zakazka.casovy_odhad_hodiny = soucetHodin;
+    zakazka.odhad_zdroju = odhadZdroju.trim() || '1x Full-stack vývojář, 1x Tester';
+    zakazka.stav = 'Čeká na odeslání';
+    zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    dbs.ulozZakazku(zakazka);
+  },
+
+  // --- REQ-F-15: Informování zákazníka o vypracovaném zadání ---
+  odesliZadaniZakaznikovi(relace: SessionData | null, idZakazky: string): void {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
+    if (!zakaznik) throw new Error('Zákazník nenalezen.');
+
+    stavovyAutomat.overPrechod(zakazka.stav, 'Čeká na schválení');
+    zakazka.stav = 'Čeká na schválení';
+    zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    zakazka.upominka_24h_odeslana = false;
+    dbs.ulozZakazku(zakazka);
+
+    const pozadavky = dbs.ziskejPozadavky(idZakazky);
+    const soucetNakladu = pozadavky.reduce((acc, p) => acc + p.odhad_nakladu, 0);
+    const seznamText = pozadavky
+      .map(
+        (p, i) =>
+          `${i + 1}. [${p.je_funkcni ? 'F' : 'NF'} | Priorita ${p.priorita}] ${p.nazev} (${p.odhad_casu} hod, ${p.odhad_nakladu.toLocaleString('cs-CZ')} Kč)`
+      )
+      .join('\n');
+
+    serviceTasks.odesliEmail(
+      idZakazky,
+      zakaznik.id_zakaznika,
+      zakaznik.email,
+      `Finální zadání ke schválení – ${zakazka.nazev} (${idZakazky})`,
+      `Specifikace zadání:\n${zakazka.specifikace_zadani}\n\nSpecifikované požadavky:\n${seznamText}\n\nCelkový časový odhad: ${zakazka.casovy_odhad_hodiny} hod | Odhad nákladů: ${soucetNakladu.toLocaleString('cs-CZ')} Kč | Zdroje: ${zakazka.odhad_zdroju}`,
+      'FINALNI_ZADANI',
+      false
+    );
+  },
+
+  // --- REQ-F-20: Manuální odeslání upomínky manažerem ---
+  odesliUpominkuZakaznikovi(relace: SessionData | null, idZakazky: string): void {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka || zakazka.stav !== 'Čeká na schválení') {
+      throw new Error('Upomínku lze odeslat pouze u zakázky ve stavu "Čeká na schválení".');
+    }
+    const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
+    if (!zakaznik) throw new Error('Zákazník nenalezen.');
+
+    serviceTasks.odesliEmail(
+      idZakazky,
+      zakaznik.id_zakaznika,
+      zakaznik.email,
+      `Upomínka k vypracovanému zadání (${idZakazky})`,
+      `Dobrý den, dovolujeme si připomenout zadání zakázky "${zakazka.nazev}", které čeká na Vaše schválení.`,
+      'UPOMINKA',
+      true
+    );
+  },
+
+  // --- REQ-F-13, REQ-F-16, REQ-F-18, REQ-F-23, REQ-F-24: Reakce zákazníka na zadání ---
+  zpracujReakciZakaznikaNaZadani(
+    relace: SessionData | null,
+    idZakazky: string,
+    idEmailu: string | null,
+    schvaleno: boolean,
+    pripominky?: string
+  ): void {
+    const klient = authGuard.vyzadujRole(relace, ['ZAKAZNIK']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(klient, zakazka, []);
+
+    if (zakazka.stav !== 'Čeká na schválení') {
+      throw new Error('Zakázka aktuálně nečeká na schválení zákazníkem.');
+    }
+
+    if (idEmailu) {
+      dbs.oznacEmailVyrizeny(idEmailu);
+    }
+
+    if (schvaleno) {
+      stavovyAutomat.overPrechod(zakazka.stav, 'Schválená');
+      zakazka.stav = 'Schválená';
+      zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+      dbs.ulozZakazku(zakazka);
+    } else {
+      // REQ-F-13 & REQ-F-24: Zvýšení počtu kol úprav a kontrola limitu < 2
+      zakazka.pocet_kol_uprav += 1;
+      zakazka.zjistene_problemy = pripominky?.trim() || 'Zákazník požaduje doplnění zadání.';
+      zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+
+      if (zakazka.pocet_kol_uprav >= 2) {
+        stavovyAutomat.overPrechod(zakazka.stav, 'Ukončená (nesplněno)');
+        zakazka.stav = 'Ukončená (nesplněno)';
+        dbs.ulozZakazku(zakazka);
+
+        const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
+        if (zakaznik) {
+          serviceTasks.odesliEmail(
+            idZakazky,
+            zakaznik.id_zakaznika,
+            zakaznik.email,
+            `Ukončení sběru požadavků – nesplnění limitu úprav (${idZakazky})`,
+            `Dobrý den, zadání zakázky "${zakazka.nazev}" nebylo schváleno ani po vyčerpání maximálního limitu 2 kol úprav. Sběr požadavků byl ukončen jako nesplněný (REQ-F-18 / REQ-F-24).`,
+            'UKONCENI',
+            true
+          );
+        }
+      } else {
+        stavovyAutomat.overPrechod(zakazka.stav, 'V realizaci');
+        zakazka.stav = 'V realizaci';
+        dbs.ulozZakazku(zakazka);
+      }
+    }
+  },
+
+  // --- REQ-F-17: Žádost zákazníka o zrušení sběru požadavků ---
+  zrusitSberPozadavkuZakaznikem(
+    relace: SessionData | null,
+    idZakazky: string,
+    duvod: string
+  ): void {
+    const klient = authGuard.vyzadujRole(relace, ['ZAKAZNIK']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(klient, zakazka, []);
+
+    if (stavovyAutomat.jeKonecnyStav(zakazka.stav)) {
+      throw new Error('Zakázka je již v konečném stavu.');
+    }
+
+    stavovyAutomat.overPrechod(zakazka.stav, 'Ukončená (nesplněno)');
+    zakazka.stav = 'Ukončená (nesplněno)';
+    zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
+    dbs.ulozZakazku(zakazka);
+
+    const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
+    const pozadavky = dbs.ziskejPozadavky(idZakazky);
+    if (zakaznik) {
+      serviceTasks.odesliEmail(
+        idZakazky,
+        zakaznik.id_zakaznika,
+        zakaznik.email,
+        `Potvrzení zrušení sběru a předání dosavadních výsledků (${idZakazky})`,
+        `Dobrý den, na základě Vaší žádosti (${duvod || 'bez udání důvodu'}) byl sběr požadavků zrušen. Zasíláme dosavadní výsledky (${pozadavky.length} rozpracovaných požadavků, stav specifikace: ${zakazka.specifikace_zadani}).`,
+        'ZRUSENI_SBERU',
+        true
+      );
+    }
+  },
+
+  // --- Simulační nástroje prototypu ---
+  posunVirtualniCas(hodiny: number): string[] {
+    const aktualni = new Date(dbs.ziskejVirtualniCas()).getTime();
+    const novy = new Date(aktualni + hodiny * 3600 * 1000).toISOString();
+    dbs.nastavVirtualniCas(novy);
+    return serviceTasks.vyhodnotCasoveTriggery();
+  },
+
+  resetujDemoData(): void {
+    dbs.resetujDb();
+  },
+};

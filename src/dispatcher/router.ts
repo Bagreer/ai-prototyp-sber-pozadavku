@@ -1,5 +1,7 @@
+import { AppAkce } from "../akce/typyAkci";
+
 export interface RozparsovanaCesta {
-  stranka: 'prihlaseni' | 'prehled' | 'zakazka' | 'to-be' | 'emaily';
+  stranka: 'prihlaseni' | 'prehled' | 'zakazka' | 'to-be' | 'emaily' | 'zakaznici';
   paramId?: string;
 }
 
@@ -17,7 +19,8 @@ export const router = {
   },
 
   rozparsujCestu(cesta: string): RozparsovanaCesta {
-    const cista = cesta.replace(/^#/, '').split('?')[0];
+    const casti = cesta.split('#');
+    const cista = casti[casti.length - 1];
     if (cista === '/prihlaseni') {
       return { stranka: 'prihlaseni' };
     }
@@ -31,6 +34,14 @@ export const router = {
       const id = cista.replace('/zakazka/', '').trim();
       return { stranka: 'zakazka', paramId: id };
     }
+    if (cista === '/zakaznici') {
+      return { stranka: 'zakaznici' };
+    }
     return { stranka: 'prehled' };
   },
+  prevedCestuNaAkci(cesta: string): AppAkce {
+    return { type: 'NAVIGOVAT', payload: { cesta } };
+  }
 };
+
+

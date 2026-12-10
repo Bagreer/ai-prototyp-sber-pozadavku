@@ -42,11 +42,6 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
       };
     }
 
-    case 'VYTVORIT_ZAKAZNIKA': {
-      zakazkyApi.vytvorZakaznika(relace, akce.payload);
-      return { zprava: 'Nový odběratel byl vytvořen.' };
-    }
-
     case 'ZMEDIT_DATUM_SCHUZKY': {
       zakazkyApi.zmenDatumSchuzky(relace, akce.payload);
       return { zprava: 'Datum a čas schůzky byly upraveny.' };
@@ -72,6 +67,13 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
       return {
         novaCesta: `/zakazka/${nova.id_zakazky}`,
         zprava: `Zakázka ${nova.id_zakazky} byla vytvořena na základě mandátu (REQ-F-01).`,
+      };
+    }
+
+    case 'VYTVORIT_ZAKAZNIKA': {
+      const novy = zakazkyApi.vytvorZakaznika(relace, akce.payload);
+      return {
+        zprava: `Zákazník ${novy.nazev_spolecnosti} byl vytvořen (${novy.id_zakaznika}).`,
       };
     }
 

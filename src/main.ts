@@ -5,6 +5,7 @@ import {
   pripojLogikuManazera,
   vykresliManazerDetail,
   vykresliManazerPrehled,
+  vykresliSpravuZakazniku,
 } from './pohledy/manazer/manazerView';
 import {
   pripojLogikuPozorovatele,
@@ -14,6 +15,7 @@ import {
 import {
   pripojSdilenouLogikuLayoutu,
   vykresliLayout,
+  ziskejNazevRole,
 } from './pohledy/sdilene/layout';
 import {
   pripojLogikuPrihlaseni,
@@ -37,9 +39,15 @@ const appRoot = document.getElementById('app')!;
 function vykresliAplikaci(stav: StavAplikace): void {
   const { relace, cesta, zprava } = stav;
 
+  document.title = relace
+    ? ziskejNazevRole(relace.role)
+    : 'Sběr a analýza požadavků - Prototyp TO-BE';
+
   // Pokud není uživatel v této záložce přihlášen, zobrazí se přihlášení pro danou záložku
-  if (!relace) {
-    document.title = 'Přihlášení | Sběr požadavků';
+  if (!relace || cesta === '/prihlaseni') {
+    if (!relace) {
+      document.title = 'Přihlášení | Sběr požadavků';
+    }
     appRoot.innerHTML = vykresliPrihlaseniView(zprava);
     pripojLogikuPrihlaseni(appRoot);
     return;
@@ -84,6 +92,11 @@ function vykresliAplikaci(stav: StavAplikace): void {
       } else {
         obsahHtml = vykresliZakaznikDetail(detail);
       }
+    } else if (rozparsovano.stranka === 'zakaznici') {
+      if (relace.role !== 'MANAZER') {
+        throw new Error('Přístup odepřen (RBAC): Správu zákazníků smí používat pouze manažer projektu.');
+      }
+      obsahHtml = vykresliSpravuZakazniku(prehled.zakaznici);
     } else {
       // Výchozí přehled podle přihlášené role
       if (relace.role === 'MANAZER') {

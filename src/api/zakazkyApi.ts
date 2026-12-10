@@ -38,25 +38,6 @@ export interface DetailZakazkyDto {
  * a vynucuje kontrolu oprávnění (RBAC), stavový automat a servisní úlohy.
  */
 export const zakazkyApi = {
-  vytvorZakaznika(
-    relace: SessionData | null,
-    vstup: { nazev_spolecnosti: string; kontaktni_osoba: string; email: string }
-  ): Zakaznik {
-    authGuard.vyzadujRole(relace, ['MANAZER']);
-    if (!vstup.nazev_spolecnosti.trim() || !vstup.kontaktni_osoba.trim() || !vstup.email.trim()) {
-      throw new Error('Název společnosti, kontaktní osoba a e-mail jsou povinné.');
-    }
-    const cislo = String(dbs.ziskejZakazniky().length + 1).padStart(3, '0');
-    const zakaznik: Zakaznik = {
-      id_zakaznika: `z-klient-${cislo}`,
-      nazev_spolecnosti: vstup.nazev_spolecnosti.trim(),
-      kontaktni_osoba: vstup.kontaktni_osoba.trim(),
-      email: vstup.email.trim(),
-    };
-    dbs.pridejZakaznika(zakaznik);
-    return zakaznik;
-  },
-
   ziskejUctyProPrihlaseni(): { uzivatele: Uzivatel[]; zakaznici: Zakaznik[] } {
     return {
       uzivatele: dbs.ziskejUzivatele(),
@@ -85,8 +66,8 @@ export const zakazkyApi = {
       platnaRelace.role === 'ZAKAZNIK'
         ? dbs.ziskejEmaily().filter((e) => e.id_zakaznika === platnaRelace.id_subjektu)
         : platnaRelace.role === 'MANAZER'
-        ? dbs.ziskejEmaily()
-        : [];
+          ? dbs.ziskejEmaily()
+          : [];
 
     const notifikace = dbs
       .ziskejNotifikace()
@@ -161,7 +142,7 @@ export const zakazkyApi = {
       nazev: string;
       id_zakaznika: string;
       id_vyvojare: string;
-      id_pozorovatele: string;
+      id_pozorovatele: string[];
       termin_pozorovani: string;
       popis_mandatu: string;
     }
@@ -175,13 +156,28 @@ export const zakazkyApi = {
       throw new Error('Vybraný zákazník neexistuje.');
     }
 
+    const uzivatele = dbs.ziskejUzivatele();
+    const vyvojar = uzivatele.find(
+      (u) => u.id_uzivatele === vstup.id_vyvojare && u.role === 'VYVOJAR'
+    );
+    if (!vyvojar) {
+      throw new Error('Vybraný vývojář neexistuje.');
+    }
+
+    const idPozorovatelu = [...new Set(vstup.id_pozorovatele)].filter((id) =>
+      uzivatele.some((u) => u.id_uzivatele === id && u.role === 'POZOROVATEL')
+    );
+    if (idPozorovatelu.length === 0) {
+      throw new Error('Musí být vybrán alespoň jeden člen pozorovacího týmu.');
+    }
+
     const cislo = String(dbs.ziskejZakazky().length + 1).padStart(3, '0');
     const novaZakazka: Zakazka = {
       id_zakazky: `ZAK-${cislo}`,
       nazev: vstup.nazev.trim(),
       id_zakaznika: vstup.id_zakaznika,
       id_manazera: manazer.id_subjektu,
-      id_vyvojare: vstup.id_vyvojare,
+      id_vyvojare: vyvojar.id_uzivatele,
       zjistene_problemy: '',
       stav: 'Nová',
       pocet_kol_uprav: 0,
@@ -198,9 +194,11 @@ export const zakazkyApi = {
     };
 
     dbs.ulozZakazku(novaZakazka);
-    dbs.priradPozorovatele({
-      id_uzivatele: vstup.id_pozorovatele,
-      id_zakazky: novaZakazka.id_zakazky,
+    idPozorovatelu.forEach((idPozorovatele) => {
+      dbs.priradPozorovatele({
+        id_uzivatele: idPozorovatele,
+        id_zakazky: novaZakazka.id_zakazky,
+      });
     });
 
     serviceTasks.odesliEmail(
@@ -368,9 +366,8 @@ export const zakazkyApi = {
       id_notifikace: `NOT-${Date.now()}`,
       id_zakazky: idZakazky,
       pro_roli: 'MANAZER',
-      text: `Hlášení pozorovacího týmu (${pozorovatel.jmeno}) u ${idZakazky}: ${
-        zprava.trim() || 'Pozorování se nestihne dle plánu, doporučujeme požádat zákazníka o prodloužení.'
-      }`,
+      text: `Hlášení pozorovacího týmu (${pozorovatel.jmeno}) u ${idZakazky}: ${zprava.trim() || 'Pozorování se nestihne dle plánu, doporučujeme požádat zákazníka o prodloužení.'
+        }`,
       datum: dbs.ziskejVirtualniCas(),
       precteno: false,
     });
@@ -874,5 +871,43 @@ export const zakazkyApi = {
 
   resetujDemoData(): void {
     dbs.resetujDb();
+  },
+
+  // --- REQ-F-25: Vytvoření nového zákazníka ---
+  vytvorZakaznika(
+    relace: SessionData | null,
+    vstup: { nazev_spolecnosti: string; kontaktni_osoba: string; email: string }
+  ): Zakaznik {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+
+    const nazevSpolecnosti = vstup.nazev_spolecnosti.trim();
+    const kontaktniOsoba = vstup.kontaktni_osoba.trim();
+    const email = vstup.email.trim().toLowerCase();
+
+    if (!nazevSpolecnosti) throw new Error('Název společnosti je povinný.');
+    if (!kontaktniOsoba) throw new Error('Kontaktní osoba je povinná.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error('Zadejte platnou e-mailovou adresu.');
+    }
+
+    const stavajici = dbs.ziskejZakazniky();
+    if (stavajici.some((z) => z.email.toLowerCase() === email)) {
+      throw new Error('Zákazník s touto e-mailovou adresou již existuje.');
+    }
+
+    const pouzitaCisla = stavajici
+      .map((z) => Number(z.id_zakaznika.match(/z-klient-(\d+)$/)?.[1] || 0))
+      .filter((cislo) => cislo > 0);
+    const noveCislo = (Math.max(0, ...pouzitaCisla) + 1).toString().padStart(3, '0');
+
+    const novy: Zakaznik = {
+      id_zakaznika: `z-klient-${noveCislo}`,
+      nazev_spolecnosti: nazevSpolecnosti,
+      kontaktni_osoba: kontaktniOsoba,
+      email,
+    };
+
+    dbs.ulozZakaznika(novy);
+    return novy;
   },
 };

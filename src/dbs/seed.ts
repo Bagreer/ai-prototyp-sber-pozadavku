@@ -25,13 +25,23 @@ export function vytvorVychoziData(): DatabaseSchema {
         role: 'VYVOJAR',
       },
       {
+        id_uzivatele: 'u-vyvojar-3',
+        jmeno: 'Bc. Martin Černý',
+        role: 'VYVOJAR',
+      },
+      {
         id_uzivatele: 'u-pozorovatel-1',
         jmeno: 'Bc. Lukáš Dvořák',
         role: 'POZOROVATEL',
       },
       {
         id_uzivatele: 'u-pozorovatel-2',
-        jmeno: 'Mgr. Jana Šimková',
+        jmeno: 'Mgr. Jana Horáková',
+        role: 'POZOROVATEL',
+      },
+      {
+        id_uzivatele: 'u-pozorovatel-3',
+        jmeno: 'Tomáš Král',
         role: 'POZOROVATEL',
       },
     ],
@@ -76,7 +86,7 @@ export function vytvorVychoziData(): DatabaseSchema {
         nazev: 'B2B portál objednávek',
         id_zakaznika: 'z-klient-2',
         id_manazera: 'u-manazer-1',
-        id_vyvojare: 'u-vyvojar-1',
+        id_vyvojare: 'u-vyvojar-2',
         zjistene_problemy: '',
         stav: 'Nová',
         pocet_kol_uprav: 0,
@@ -94,7 +104,9 @@ export function vytvorVychoziData(): DatabaseSchema {
     ],
     pozorovaci_tymy: [
       { id_uzivatele: 'u-pozorovatel-1', id_zakazky: 'ZAK-001' },
+      { id_uzivatele: 'u-pozorovatel-2', id_zakazky: 'ZAK-001' },
       { id_uzivatele: 'u-pozorovatel-1', id_zakazky: 'ZAK-002' },
+      { id_uzivatele: 'u-pozorovatel-3', id_zakazky: 'ZAK-002' },
     ],
     pozadavky: [
       {
@@ -144,7 +156,7 @@ export function vytvorVychoziData(): DatabaseSchema {
         popis_prubehu: 'Zákazník potvrdil rozsah 3 skladových hal a požadavek na offline režim.',
       },
       {
-        id_zaznamu_ze_schuzek: 'ZAP-002',
+        id_zaznamu_ze_schuzky: 'ZAP-002',
         id_schuzky: 'SCH-002',
         datum_schuzky: '2026-12-06T14:00:00.000Z',
         popis_prubehu: 'Vedoucí skladu upozornil na slabé Wi-Fi pokrytí v zadní expediční zóně.',

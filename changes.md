@@ -4,3 +4,8 @@
 
 - Na základě schválené výjimky ze specifikace se povolují dvě kola úprav a zakázka se ukončí až při třetím odmítnutí (`pocet_kol_uprav >= 3`); počitadla a informace v UI byly sjednoceny na počet odmítnutí.
 - Doplněno dvojí odsouhlasení manažerem a vývojářem pro vyhodnocení proveditelnosti, společné doladění zadání a dokončení odhadů; přechod do dalších stavů proběhne až po souhlasu obou rolí.
+
+- Přidán dynamický název záložky prohlížeče podle role přihlášeného uživatele; po odhlášení se zobrazí obecný název aplikace.
+- Přidána záložka Správa zákazníků pro manažera; manažer může zobrazit zákazníky a vytvořit nového odběratele se společností, kontaktní osobou a e-mailem.
+- Noví zákazníci jsou ukládáni do sdílené databáze a jsou ihned dostupní pro přihlášení i při založení zakázky.
+- Přidána podpora více jednotlivých vývojářů a více členů pozorovacího týmu; manažer může při založení zakázky vybrat odpovědného vývojáře a více pozorovatelů, kteří budou přiřazeni k zakázce.

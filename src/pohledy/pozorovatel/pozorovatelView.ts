@@ -32,35 +32,33 @@ export function vykresliPozorovatelPrehled(prehled: PrehledProRoliDto): string {
             </tr>
           </thead>
           <tbody>
-            ${
-              zakazky.length > 0
-                ? zakazky
-                    .map((z) => {
-                      const klient = zakaznici.find((k) => k.id_zakaznika === z.id_zakaznika);
-                      return `
+            ${zakazky.length > 0
+      ? zakazky
+        .map((z) => {
+          const klient = zakaznici.find((k) => k.id_zakaznika === z.id_zakaznika);
+          return `
                   <tr>
                     <td><strong>${escapeHtml(z.id_zakazky)}</strong></td>
                     <td>${escapeHtml(z.nazev)}</td>
                     <td>${escapeHtml(klient?.nazev_spolecnosti || '')}</td>
                     <td>${ziskejStitekStavu(z.stav)}</td>
                     <td>${formatujDatumCas(z.termin_pozorovani)}</td>
-                    <td>${
-                      z.pozorovani_dokonceno
-                        ? '<span class="badge badge-success">Dokončeno ✓</span>'
-                        : '<span class="badge badge-warning">Probíhá</span>'
-                    }</td>
+                    <td>${z.pozorovani_dokonceno
+              ? '<span class="badge badge-success">Dokončeno ✓</span>'
+              : '<span class="badge badge-warning">Probíhá</span>'
+            }</td>
                     <td>
                       <button type="button" class="btn btn-primary btn-sm" data-open-zakazka="${escapeHtml(
-                        z.id_zakazky
-                      )}">
+              z.id_zakazky
+            )}">
                         Zapsat pozorování
                       </button>
                     </td>
                   </tr>`;
-                    })
-                    .join('')
-                : '<tr><td colspan="7" class="muted">Nejste přiřazeni k žádnému pozorovacímu týmu.</td></tr>'
-            }
+        })
+        .join('')
+      : '<tr><td colspan="7" class="muted">Nejste přiřazeni k žádnému pozorovacímu týmu.</td></tr>'
+    }
           </tbody>
         </table>
       </div>
@@ -81,8 +79,8 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
     zakazka.id_zakazky
   )})</h1>
         <p class="muted">Zákazník: <strong>${escapeHtml(
-          zakaznik?.nazev_spolecnosti || ''
-        )}</strong> | Termín dokončení: <strong>${formatujDatumCas(
+    zakaznik?.nazev_spolecnosti || ''
+  )}</strong> | Termín dokončení: <strong>${formatujDatumCas(
     zakazka.termin_pozorovani
   )}</strong></p>
       </div>
@@ -94,20 +92,21 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
       <div class="parallel-box">
         <div>
           Schůzka se zástupci oddělení (UC-03):
-          ${
-            zakazka.schuzka_oddeleni_dokoncena
-              ? '<span class="badge badge-success">Dokončeno ✓</span>'
-              : '<span class="badge badge-danger">Čeká na manažera</span>'
-          }
+          ${zakazka.schuzka_oddeleni_dokoncena
+      ? '<span class="badge badge-success">Dokončeno ✓</span>'
+      : '<span class="badge badge-danger">Čeká na manažera</span>'
+    }
         </div>
         <div>
           Příprava na on-site pozorování:
-          ${
-            zakazka.priprava_pozorovani_dokoncena
-              ? '<span class="badge badge-success">Dokončeno ✓</span>'
-              : `<span class="badge badge-warning">Nedokončeno</span>
-                 <button type="button" class="btn btn-sm btn-secondary" id="btn-obs-priprava">Potvrdit přípravu</button>`
-          }
+          ${zakazka.priprava_pozorovani_dokoncena
+      ? '<span class="badge badge-success">Dokončeno ✓</span>'
+      : zakazka.stav === 'V realizaci'
+        ? `<span class="badge badge-warning">Nedokončeno</span>
+                 <button type="button" class="btn btn-sm btn-secondary" id="btn-obs-priprava">Odsouhlasit přípravu</button>`
+        : `<span class="badge badge-warning">Čeká na úvodní schůzku manažera se zákazníkem</span>
+                 <button type="button" class="btn btn-sm btn-secondary" disabled>Odsouhlasit přípravu</button>`
+    }
         </div>
       </div>
     </div>
@@ -115,9 +114,8 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
     <div class="two-col">
       <div class="card">
         <h3>Nový záznam z pozorování (REQ-F-05)</h3>
-        ${
-          !pripriavenoVarovani(pripraveno, zakazka.pozorovani_dokonceno, zakazka.stav)
-            ? `
+        ${!pripriavenoVarovani(pripraveno, zakazka.pozorovani_dokonceno, zakazka.stav)
+      ? `
           <form id="form-zaznam-pozorovani">
             <div class="form-group">
               <label for="obs-popis">Popis zjištěných procesů, potřeb a požadavků z praxe *</label>
@@ -127,15 +125,14 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
               + Uložit záznam z pozorování
             </button>
           </form>`
-            : ''
-        }
+      : ''
+    }
 
         <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0;" />
 
         <h3>Řízení průběhu pozorování</h3>
-        ${
-          !zakazka.pozorovani_dokonceno && zakazka.stav === 'V realizaci'
-            ? `
+        ${!zakazka.pozorovani_dokonceno && zakazka.stav === 'V realizaci'
+      ? `
           <div class="sub-box">
             <strong>Informovat manažera o průběhu / riziku skluzu (UC-04 alt 1a):</strong>
             <div class="inline-form">
@@ -149,25 +146,24 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
           <button type="button" class="btn btn-primary btn-block" id="btn-dokoncit-pozorovani" style="margin-top:1rem;">
             ✓ Označit pozorování za DOKONČENÉ (REQ-F-27)
           </button>`
-            : '<p class="badge badge-success">Pozorování bylo uzavřeno a předáno ke kompletaci.</p>'
-        }
+      : '<p class="badge badge-success">Pozorování bylo uzavřeno a předáno ke kompletaci.</p>'
+    }
       </div>
 
       <div class="card">
         <h3>Evidované záznamy z pozorování (${zaznamy_pozorovani.length})</h3>
         <ul class="clean-list">
-          ${
-            zaznamy_pozorovani.length > 0
-              ? zaznamy_pozorovani
-                  .map(
-                    (z) =>
-                      `<li><strong>${formatujDatumCas(z.datum_porizeni)}:</strong><br/>${escapeHtml(
-                        z.popis_zjisteni
-                      )}</li>`
-                  )
-                  .join('')
-              : '<li class="muted">Zatím nebyly zaznamenány žádné poznatky.</li>'
-          }
+          ${zaznamy_pozorovani.length > 0
+      ? zaznamy_pozorovani
+        .map(
+          (z) =>
+            `<li><strong>${formatujDatumCas(z.datum_porizeni)}:</strong><br/>${escapeHtml(
+              z.popis_zjisteni
+            )}</li>`
+        )
+        .join('')
+      : '<li class="muted">Zatím nebyly zaznamenány žádné poznatky.</li>'
+    }
         </ul>
       </div>
     </div>

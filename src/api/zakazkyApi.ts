@@ -285,11 +285,12 @@ export const zakazkyApi = {
 
   // --- Paralelní větev 2 po UC-02: Příprava na on-site pozorování ---
   dokonciPripravuPozorovani(relace: SessionData | null, idZakazky: string): void {
-    authGuard.vyzadujRole(relace, ['MANAZER', 'POZOROVATEL']);
+    const pozorovatel = authGuard.vyzadujRole(relace, ['POZOROVATEL']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(pozorovatel, zakazka, dbs.ziskejPozorovaciTymy());
     if (zakazka.stav !== 'V realizaci') {
-      throw new Error('Přípravu pozorování lze dokončit pouze u zakázky ve stavu "V realizaci".');
+      throw new Error('Přípravu pozorování lze odsouhlasit pouze u zakázky ve stavu "V realizaci".');
     }
     zakazka.priprava_pozorovani_dokoncena = true;
     dbs.ulozZakazku(zakazka);

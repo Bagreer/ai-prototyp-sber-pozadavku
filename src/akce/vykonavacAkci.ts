@@ -74,7 +74,7 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
 
     case 'DOKONCIT_PRIPRAVU_POZOROVANI': {
       zakazkyApi.dokonciPripravuPozorovani(relace, akce.payload.id_zakazky);
-      return { zprava: 'Příprava na on-site pozorování byla dokončena.' };
+      return { zprava: 'Příprava na on-site pozorování byla odsouhlasena pozorovacím týmem.' };
     }
 
     case 'PRIDAT_ZAZNAM_POZOROVANI': {

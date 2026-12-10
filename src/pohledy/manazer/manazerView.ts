@@ -163,15 +163,14 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
           <strong>Větev A – Schůzka se zástupci oddělení (UC-03):</strong>
           ${zakazka.schuzka_oddeleni_dokoncena
       ? '<span class="badge badge-success">Dokončeno ✓</span>'
-      : '<span class="badge badge-warning">Čeká na provedení</span>'
+      : '<span class="badge badge-warning">Čeká na odsouhlasení pozorovacího týmu</span>'
     }
         </div>
         <div>
           <strong>Větev B – Příprava na on-site pozorování:</strong>
           ${zakazka.priprava_pozorovani_dokoncena
       ? '<span class="badge badge-success">Dokončeno ✓</span>'
-      : `<span class="badge badge-warning">Nedokončeno</span>
-                 <button type="button" class="btn btn-sm btn-primary" id="btn-dokoncit-pripravu">Označit přípravu za hotovou</button>`
+      : '<span class="badge badge-warning">Čeká na odsouhlasení pozorovacího týmu</span>'
     }
         </div>
       </div>
@@ -450,7 +449,7 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
     e.preventDefault();
     const nazev = (root.querySelector<HTMLInputElement>('#nz-nazev')?.value || '').trim();
     const id_zakaznika = root.querySelector<HTMLSelectElement>('#nz-zakaznik')?.value || '';
-    const id_vyvojare = root.querySelector<HTMLSelectElement>('#nz-vyvojar')?.value || '';
+    const id_vyvojar = root.querySelector<HTMLSelectElement>('#nz-vyvojar')?.value || '';
     const selectPozorovatele = root.querySelector<HTMLSelectElement>('#nz-pozorovatel');
     const id_pozorovatele = selectPozorovatele
       ? Array.from(selectPozorovatele.selectedOptions).map((option) => option.value)
@@ -463,7 +462,7 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
       payload: {
         nazev,
         id_zakaznika,
-        id_vyvojare,
+        id_vyvojare: id_vyvojar,
         id_pozorovatele,
         termin_pozorovani: new Date(terminRaw).toISOString(),
         popis_mandatu,
@@ -485,13 +484,6 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
   });
 
   if (!idZakazky) return;
-
-  root.querySelector<HTMLButtonElement>('#btn-dokoncit-pripravu')?.addEventListener('click', () => {
-    dispatcher.dispatch({
-      type: 'DOKONCIT_PRIPRAVU_POZOROVANI',
-      payload: { id_zakazky: idZakazky },
-    });
-  });
 
   root.querySelector<HTMLFormElement>('#form-sjednat-schuzku')?.addEventListener('submit', (e) => {
     e.preventDefault();

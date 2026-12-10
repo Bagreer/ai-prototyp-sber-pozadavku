@@ -29,10 +29,23 @@ export interface DetailZakazkyDto {
   vyvojar: Uzivatel | undefined;
   pozorovatele: Uzivatel[];
   pozadavky: Pozadavek[];
+  lzeUpravitPozadavky: boolean;
   schuzky: ReturnType<typeof dbs.ziskejSchuzky>;
   zaznamy_schuzek: ReturnType<typeof dbs.ziskejZaznamySchuzek>;
   zaznamy_pozorovani: ReturnType<typeof dbs.ziskejZaznamyPozorovani>;
   emaily: SimulovanyEmail[];
+}
+
+function zakazkaMaOdeslaneFinalniZadani(idZakazky: string): boolean {
+  return dbs
+    .ziskejEmaily()
+    .some((email) => email.id_zakazky === idZakazky && email.typ === 'FINALNI_ZADANI');
+}
+
+function overLzeUpravitPozadavky(idZakazky: string): void {
+  if (zakazkaMaOdeslaneFinalniZadani(idZakazky)) {
+    throw new Error('Po odeslání finálního zadání zákazníkovi již požadavky nelze upravovat.');
+  }
 }
 
 /**
@@ -126,6 +139,7 @@ export const zakazkyApi = {
       vyvojar: uzivatele.find((u) => u.id_uzivatele === zakazka.id_vyvojare),
       pozorovatele: uzivatele.filter((u) => idPozorovatelu.includes(u.id_uzivatele)),
       pozadavky,
+      lzeUpravitPozadavky: !zakazkaMaOdeslaneFinalniZadani(idZakazky),
       schuzky,
       zaznamy_schuzek: zaznamySchuzek,
       zaznamy_pozorovani: zaznamyPozorovani,
@@ -716,9 +730,11 @@ export const zakazkyApi = {
       odhad_nakladu: number;
     }
   ): void {
-    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+    const prihlaseny = authGuard.vyzadujRole(relace, ['VYVOJAR']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(prihlaseny, zakazka, dbs.ziskejPozorovaciTymy());
+    overLzeUpravitPozadavky(idZakazky);
     if (!vstup.nazev.trim()) {
       throw new Error('Název požadavku nesmí být prázdný.');
     }
@@ -746,7 +762,11 @@ export const zakazkyApi = {
       odhad_nakladu: number;
     }
   ): void {
-    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+    const prihlaseny = authGuard.vyzadujRole(relace, ['VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(vstup.id_zakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(prihlaseny, zakazka, dbs.ziskejPozorovaciTymy());
+    overLzeUpravitPozadavky(vstup.id_zakazky);
     if (!vstup.nazev.trim()) throw new Error('Název požadavku nesmí být prázdný.');
     const pozadavek = dbs.ziskejPozadavky(vstup.id_zakazky).find(
       (p) => p.id_pozadavku === vstup.id_pozadavku
@@ -851,9 +871,11 @@ export const zakazkyApi = {
   },
 
   smazPozadavek(relace: SessionData | null, idZakazky: string, idPozadavku: string): void {
-    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+    const prihlaseny = authGuard.vyzadujRole(relace, ['VYVOJAR']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(prihlaseny, zakazka, dbs.ziskejPozorovaciTymy());
+    overLzeUpravitPozadavky(idZakazky);
     dbs.smazPozadavek(idPozadavku);
   },
 

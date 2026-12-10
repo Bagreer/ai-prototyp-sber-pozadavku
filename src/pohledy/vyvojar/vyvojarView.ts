@@ -143,7 +143,14 @@ export function vykresliVyvojarPrehled(prehled: PrehledProRoliDto): string {
 }
 
 export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
-  const { zakazka, zakaznik, pozadavky, zaznamy_pozorovani, zaznamy_schuzek } = detail;
+  const {
+    zakazka,
+    zakaznik,
+    pozadavky,
+    lzeUpravitPozadavky,
+    zaznamy_pozorovani,
+    zaznamy_schuzek,
+  } = detail;
   const celkemHodin = pozadavky.reduce((acc, p) => acc + p.odhad_casu, 0);
   const celkemNakladu = pozadavky.reduce((acc, p) => acc + p.odhad_nakladu, 0);
   const souhlasyOdhadu = zakazka.souhlasy_akci?.ODHADY || [];
@@ -299,7 +306,7 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
                 <th>Priorita</th>
                 <th>Čas</th>
                 <th>Náklady</th>
-                <th></th>
+                <th>Akce</th>
               </tr>
             </thead>
             <tbody>
@@ -314,20 +321,71 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
                     <td>${p.odhad_casu} h</td>
                     <td>${p.odhad_nakladu.toLocaleString('cs-CZ')} Kč</td>
                     <td>
+                      ${
+                        lzeUpravitPozadavky
+                          ? `<button type="button" class="btn btn-outline btn-sm" data-edit-poz="${escapeHtml(
+                              p.id_pozadavku
+                            )}">Upravit</button>
                       <button type="button" class="btn-xs btn-xs-danger" data-del-poz="${escapeHtml(
-            p.id_pozadavku
-          )}">✕</button>
+                        p.id_pozadavku
+                      )}">✕</button>`
+                          : ''
+                      }
+                    </td>
+                  </tr>
+                  ${
+                    lzeUpravitPozadavky
+                      ? `
+                  <tr data-edit-row="${escapeHtml(p.id_pozadavku)}" hidden>
+                    <td colspan="6">
+                      <form data-edit-form="${escapeHtml(p.id_pozadavku)}" class="form-grid">
+                        <div class="form-group">
+                          <label for="edit-nazev-${escapeHtml(p.id_pozadavku)}">Název požadavku</label>
+                          <input id="edit-nazev-${escapeHtml(p.id_pozadavku)}" name="nazev" value="${escapeHtml(p.nazev)}" required />
+                        </div>
+                        <div class="form-group">
+                          <label for="edit-funkcnost-${escapeHtml(p.id_pozadavku)}">Funkčnost požadavku</label>
+                          <select id="edit-funkcnost-${escapeHtml(p.id_pozadavku)}" name="je_funkcni">
+                            <option value="true" ${p.je_funkcni ? 'selected' : ''}>Funkční (F)</option>
+                            <option value="false" ${!p.je_funkcni ? 'selected' : ''}>Nefunkční (NF)</option>
+                          </select>
+                        </div>
+                        <div class="form-group">
+                          <label for="edit-priorita-${escapeHtml(p.id_pozadavku)}">Priorita</label>
+                          <select id="edit-priorita-${escapeHtml(p.id_pozadavku)}" name="priorita">
+                            <option value="M" ${p.priorita === 'M' ? 'selected' : ''}>M (Must have)</option>
+                            <option value="S" ${p.priorita === 'S' ? 'selected' : ''}>S (Should have)</option>
+                            <option value="C" ${p.priorita === 'C' ? 'selected' : ''}>C (Could have)</option>
+                          </select>
+                        </div>
+                        <div class="form-group">
+                          <label for="edit-cas-${escapeHtml(p.id_pozadavku)}">Odhadovaný čas (hodiny)</label>
+                          <input id="edit-cas-${escapeHtml(p.id_pozadavku)}" type="number" name="odhad_casu" min="0" value="${p.odhad_casu}" required />
+                        </div>
+                        <div class="form-group">
+                          <label for="edit-naklady-${escapeHtml(p.id_pozadavku)}">Odhad nákladů (Kč)</label>
+                          <input id="edit-naklady-${escapeHtml(p.id_pozadavku)}" type="number" name="odhad_nakladu" min="0" step="1" value="${p.odhad_nakladu}" required />
+                        </div>
+                        <div>
+                          <button type="submit" class="btn btn-primary btn-sm">Uložit změny</button>
+                          <button type="button" class="btn btn-outline btn-sm" data-cancel-edit-poz>Zrušit</button>
+                        </div>
+                      </form>
                     </td>
                   </tr>`
-        )
-        .join('')
-      : '<tr><td colspan="6" class="muted">Zatím nebyly přidány žádné požadavky.</td></tr>'
-    }
+                      : ''
+                  }`
+                      )
+                      .join('')
+                  : '<tr><td colspan="6" class="muted">Zatím nebyly přidány žádné požadavky.</td></tr>'
+              }
             </tbody>
           </table>
         </div>
 
-        <form id="form-novy-pozadavek" class="sub-box" style="margin-top:1rem;">
+        ${
+          lzeUpravitPozadavky
+            ? `<form id="form-novy-pozadavek" class="sub-box" style="margin-top:1rem;">
           <strong>+ Přidat požadavek a odhad pracnosti</strong>
           <div class="form-grid" style="margin-top:0.5rem;">
             <div class="form-group">
@@ -360,7 +418,9 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
             </div>
             <button type="submit" class="btn btn-secondary btn-sm">Uložit požadavek</button>
           </div>
-        </form>
+        </form>`
+            : '<p class="muted">Po odeslání finálního zadání zákazníkovi již požadavky nelze upravovat.</p>'
+        }
 
         <div class="sub-box" style="margin-top:1rem;">
           <p>
@@ -498,6 +558,57 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
         odhad_casu,
         odhad_nakladu,
       },
+    });
+  });
+
+  root.querySelectorAll<HTMLButtonElement>('[data-edit-poz]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const radek = btn.closest('tr');
+      const radekUpravy = radek?.nextElementSibling;
+      if (radek instanceof HTMLTableRowElement && radekUpravy instanceof HTMLTableRowElement) {
+        radek.hidden = true;
+        radekUpravy.hidden = false;
+      }
+    });
+  });
+
+  root.querySelectorAll<HTMLButtonElement>('[data-cancel-edit-poz]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const radekUpravy = btn.closest('tr');
+      const radek = radekUpravy?.previousElementSibling;
+      if (radekUpravy instanceof HTMLTableRowElement && radek instanceof HTMLTableRowElement) {
+        radekUpravy.hidden = true;
+        radek.hidden = false;
+      }
+    });
+  });
+
+  root.querySelectorAll<HTMLFormElement>('[data-edit-form]').forEach((form) => {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nazev = form.querySelector<HTMLInputElement>('[name="nazev"]')?.value || '';
+      const je_funkcni = form.querySelector<HTMLSelectElement>('[name="je_funkcni"]')?.value === 'true';
+      const priorita = (form.querySelector<HTMLSelectElement>('[name="priorita"]')?.value || 'M') as
+        | 'M'
+        | 'S'
+        | 'C';
+      const odhad_casu = Number(form.querySelector<HTMLInputElement>('[name="odhad_casu"]')?.value || '0');
+      const odhad_nakladu = Number(
+        form.querySelector<HTMLInputElement>('[name="odhad_nakladu"]')?.value || '0'
+      );
+
+      dispatcher.dispatch({
+        type: 'UPRAVIT_POZADAVEK',
+        payload: {
+          id_zakazky: idZakazky,
+          id_pozadavku: form.dataset.editForm!,
+          nazev,
+          priorita,
+          je_funkcni,
+          odhad_casu,
+          odhad_nakladu,
+        },
+      });
     });
   });
 

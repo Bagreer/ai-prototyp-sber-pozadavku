@@ -52,6 +52,15 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
       return { zprava: 'Termín on-site pozorování byl změněn.' };
     }
 
+    case 'PRIDAT_POZNAMKU_PROVEDTELNOSTI': {
+      const pocet = zakazkyApi.pridejPoznamkuProveditelnosti(
+        relace,
+        akce.payload.id_zakazky,
+        akce.payload.text
+      );
+      return { zprava: `Poznámka k proveditelnosti byla uložena (${pocet}/5 pro vaši roli).` };
+    }
+
     case 'UPRAVIT_POZADAVEK': {
       zakazkyApi.upravPozadavek(relace, akce.payload);
       return { zprava: 'Požadavek i jeho odhady byly upraveny.' };

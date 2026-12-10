@@ -500,6 +500,45 @@ export const zakazkyApi = {
   },
 
   // --- REQ-F-10 / UC-06: Společné posouzení úplnosti a proveditelnosti ---
+  pridejPoznamkuProveditelnosti(
+    relace: SessionData | null,
+    idZakazky: string,
+    text: string
+  ): number {
+    const prihlaseny = authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(prihlaseny, zakazka, dbs.ziskejPozorovaciTymy());
+    if (zakazka.stav !== 'Zkompletována s možnými nedostatky') {
+      throw new Error('Poznámky k proveditelnosti lze přidávat pouze při posouzení UC-06.');
+    }
+
+    const role = prihlaseny.role;
+    if (role !== 'MANAZER' && role !== 'VYVOJAR') {
+      throw new Error('Poznámky k proveditelnosti může přidávat pouze manažer nebo vývojář.');
+    }
+    const souhlasy = zakazka.souhlasy_akci?.PROVEDTELNOST || [];
+    if (souhlasy.includes(role)) {
+      throw new Error('Po odsouhlasení proveditelnosti již nelze poznámky této role měnit.');
+    }
+
+    const textPoznamky = text.trim();
+    if (!textPoznamky) throw new Error('Text poznámky k proveditelnosti nesmí být prázdný.');
+
+    const poznamky = zakazka.poznamky_proveditelnosti || [];
+    const pocetPoznamekRole = poznamky.filter((poznamka) => poznamka.autor_role === role).length;
+    if (pocetPoznamekRole >= 5) {
+      throw new Error('Každá role může k proveditelnosti přidat nejvýše pět poznámek.');
+    }
+
+    zakazka.poznamky_proveditelnosti = [
+      ...poznamky,
+      { autor_role: role, text: textPoznamky },
+    ];
+    dbs.ulozZakazku(zakazka);
+    return pocetPoznamekRole + 1;
+  },
+
   posouditUplnostAProveditelnost(
     relace: SessionData | null,
     idZakazky: string,
@@ -665,9 +704,6 @@ export const zakazkyApi = {
     if (prvniSouhlas) {
       if (akce === 'ODHADY' && data.odhad_zdroju?.trim()) {
         zakazka.odhad_zdroju = data.odhad_zdroju.trim();
-      } else if (akce === 'PROVEDTELNOST') {
-        zakazka.zjistene_problemy =
-          data.zjistene_problemy?.trim() || 'Bez kritických rozporů.';
       } else if (akce === 'LADENI_ZADANI') {
         zakazka.specifikace_zadani =
           data.specifikace_zadani?.trim() || zakazka.specifikace_zadani;
@@ -682,7 +718,17 @@ export const zakazkyApi = {
     }
 
     if (akce === 'PROVEDTELNOST') {
-      this.posouditUplnostAProveditelnost(relace, idZakazky, zakazka.zjistene_problemy);
+      const shrnutiPoznamek = (zakazka.poznamky_proveditelnosti || [])
+        .map((poznamka) => {
+          const autor = poznamka.autor_role === 'MANAZER' ? 'Manažer' : 'Vývojář';
+          return `${autor}: ${poznamka.text}`;
+        })
+        .join('\n');
+      this.posouditUplnostAProveditelnost(
+        relace,
+        idZakazky,
+        shrnutiPoznamek || 'Bez kritických rozporů.'
+      );
     } else if (akce === 'LADENI_ZADANI') {
       this.doladZadaniAPozadavky(relace, idZakazky, zakazka.specifikace_zadani);
     } else if (akce === 'SPOLECNA_SCHUZKA') {

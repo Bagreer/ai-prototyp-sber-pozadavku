@@ -142,6 +142,14 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
   const { zakazka, zakaznik, pozadavky, zaznamy_pozorovani, zaznamy_schuzek } = detail;
   const celkemHodin = pozadavky.reduce((acc, p) => acc + p.odhad_casu, 0);
   const celkemNakladu = pozadavky.reduce((acc, p) => acc + p.odhad_nakladu, 0);
+  const poznamkyProveditelnosti = zakazka.poznamky_proveditelnosti || [];
+  const souhlasyProveditelnosti = zakazka.souhlasy_akci?.PROVEDTELNOST || [];
+  const pocetPoznamekManazera = poznamkyProveditelnosti.filter(
+    (poznamka) => poznamka.autor_role === 'MANAZER'
+  ).length;
+  const pocetPoznamekVyvojare = poznamkyProveditelnosti.filter(
+    (poznamka) => poznamka.autor_role === 'VYVOJAR'
+  ).length;
 
   return `
     <div class="page-header">
@@ -229,10 +237,30 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
             ? `
           <div class="sub-box">
             <strong>UC-06: Posouzení úplnosti a proveditelnosti</strong>
-            <div class="inline-form">
-              <input type="text" id="dev-problemy" placeholder="Technické poznámky k proveditelnosti..." />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc06">Potvrdit (UC-06)</button>
-            </div>
+            <ul class="clean-list">
+              ${
+                poznamkyProveditelnosti.length
+                  ? poznamkyProveditelnosti
+                      .map((poznamka) => `<li><strong>${poznamka.autor_role === 'MANAZER' ? 'Manažer' : 'Vývojář'}:</strong> ${escapeHtml(poznamka.text)}</li>`)
+                      .join('')
+                  : '<li class="muted">Zatím nebyly vloženy žádné poznámky.</li>'
+              }
+            </ul>
+            <p class="muted">Poznámky: manažer ${pocetPoznamekManazera}/5, vývojář ${pocetPoznamekVyvojare}/5.</p>
+            ${
+              !souhlasyProveditelnosti.includes('VYVOJAR')
+                ? `<div class="inline-form">
+                <input type="text" id="dev-proveditelnost-note" placeholder="Přidat technickou poznámku..." />
+                <button type="button" class="btn btn-outline btn-sm" id="btn-dev-uc06-add-note">Přidat poznámku</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc06-approve">Potvrdit (UC-06)</button>`
+                : '<p class="muted">Vývojář již posouzení odsouhlasil.</p>'
+            }
+            ${
+              souhlasyProveditelnosti.includes('MANAZER')
+                ? '<p class="muted">Manažer již posouzení odsouhlasil.</p>'
+                : '<p class="muted">Čeká se na souhlas manažera.</p>'
+            }
           </div>`
             : ''
         }
@@ -378,12 +406,18 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
     });
   });
 
-  root.querySelector<HTMLButtonElement>('#btn-dev-uc06')?.addEventListener('click', () => {
-    const zjistene_problemy =
-      root.querySelector<HTMLInputElement>('#dev-problemy')?.value || '';
+  root.querySelector<HTMLButtonElement>('#btn-dev-uc06-add-note')?.addEventListener('click', () => {
+    const text = root.querySelector<HTMLInputElement>('#dev-proveditelnost-note')?.value || '';
+    dispatcher.dispatch({
+      type: 'PRIDAT_POZNAMKU_PROVEDTELNOSTI',
+      payload: { id_zakazky: idZakazky, text },
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>('#btn-dev-uc06-approve')?.addEventListener('click', () => {
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'PROVEDTELNOST', data: { zjistene_problemy } },
+      payload: { id_zakazky: idZakazky, akce: 'PROVEDTELNOST' },
     });
   });
 

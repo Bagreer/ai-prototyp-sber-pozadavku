@@ -2,13 +2,39 @@ import { DetailZakazkyDto, PrehledProRoliDto } from '../../api/zakazkyApi';
 import { spocitejSouhrnOdhaduRoli } from '../../api/odhadyRoli';
 import { stavovyAutomat } from '../../api/stavovyAutomat';
 import { dispatcher } from '../../dispatcher/dispatcher';
-import { SimulovanyEmail } from '../../types/domain';
+import { SimulovanyEmail, StavZakazky } from '../../types/domain';
 import {
   escapeHtml,
   formatujDatumCas,
   ziskejStitekStavu,
 } from '../sdilene/layout';
 import { vykresliSouhrnOdhaduRoli } from '../sdilene/odhadyRoliView';
+
+const POPIS_FAZE_ZAKAZKY: Record<StavZakazky, string> = {
+  Nová: 'Zakázka je založená; probíhají úvodní schůzky.',
+  'V realizaci':
+    'Probíhá pozorování a tvorba nebo úprava zadání, včetně případných kol úprav.',
+  'Zkompletována s možnými nedostatky':
+    'Požadavky jsou zkompletovány; následuje společné posouzení úplnosti a proveditelnosti.',
+  'Kompletní po úpravě':
+    'Bylo dokončeno společné posouzení úplnosti a proveditelnosti.',
+  'Ve finální verzi ladění': 'Zakázka čeká na společné doladění zadání a požadavků.',
+  'Čeká na vypracování odhadů':
+    'Vývojář může začít odhadovat časovou náročnost požadavků.',
+  'Čeká na odeslání': 'Zadání je hotové a čeká na odeslání zákazníkovi.',
+  'Čeká na schválení': 'Zadání je hotové a odeslané zákazníkovi.',
+  Schválená:
+    'Konečný stav – zákazník zadání odsouhlasil nebo uplynuly 2 dny bez reakce.',
+  'Ukončená (nesplněno)':
+    'Konečný stav – vyčerpán limit 2 kol úprav bez schválení.',
+};
+
+function vykresliFaziZakazky(stav: StavZakazky): string {
+  return `
+    ${ziskejStitekStavu(stav)}
+    <div class="muted">${escapeHtml(POPIS_FAZE_ZAKAZKY[stav])}</div>
+  `;
+}
 
 function vykresliKartuEmailu(email: SimulovanyEmail): string {
   let akceHtml = '';
@@ -104,7 +130,7 @@ export function vykresliZakaznikPrehled(prehled: PrehledProRoliDto): string {
             <tr>
               <th>ID</th>
               <th>Název zakázky</th>
-              <th>Stav zpracování</th>
+              <th>Aktuální fáze zakázky</th>
               <th>Odmítnutí zadání</th>
               <th>Odhad pracnosti</th>
               <th>Akce</th>
@@ -117,7 +143,7 @@ export function vykresliZakaznikPrehled(prehled: PrehledProRoliDto): string {
               <tr>
                 <td><strong>${escapeHtml(z.id_zakazky)}</strong></td>
                 <td>${escapeHtml(z.nazev)}</td>
-                <td>${ziskejStitekStavu(z.stav)}</td>
+                <td>${vykresliFaziZakazky(z.stav)}</td>
                 <td>${z.pocet_kol_uprav} / 3</td>
                 <td>${z.casovy_odhad_hodiny > 0 ? `${z.casovy_odhad_hodiny} hod` : 'Zpracovává se'}</td>
                 <td>
@@ -185,7 +211,10 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
     zakazka.id_zakazky
   )})</h1>
       </div>
-      <div>${ziskejStitekStavu(zakazka.stav)}</div>
+      <div>
+        <span class="muted">Aktuální fáze zakázky:</span><br />
+        ${vykresliFaziZakazky(zakazka.stav)}
+      </div>
     </div>
 
     <div class="card">

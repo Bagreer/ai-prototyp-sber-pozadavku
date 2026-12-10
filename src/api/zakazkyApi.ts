@@ -66,8 +66,8 @@ export const zakazkyApi = {
       platnaRelace.role === 'ZAKAZNIK'
         ? dbs.ziskejEmaily().filter((e) => e.id_zakaznika === platnaRelace.id_subjektu)
         : platnaRelace.role === 'MANAZER'
-        ? dbs.ziskejEmaily()
-        : [];
+          ? dbs.ziskejEmaily()
+          : [];
 
     const notifikace = dbs
       .ziskejNotifikace()
@@ -325,9 +325,8 @@ export const zakazkyApi = {
       id_notifikace: `NOT-${Date.now()}`,
       id_zakazky: idZakazky,
       pro_roli: 'MANAZER',
-      text: `Hlášení pozorovacího týmu (${pozorovatel.jmeno}) u ${idZakazky}: ${
-        zprava.trim() || 'Pozorování se nestihne dle plánu, doporučujeme požádat zákazníka o prodloužení.'
-      }`,
+      text: `Hlášení pozorovacího týmu (${pozorovatel.jmeno}) u ${idZakazky}: ${zprava.trim() || 'Pozorování se nestihne dle plánu, doporučujeme požádat zákazníka o prodloužení.'
+        }`,
       datum: dbs.ziskejVirtualniCas(),
       precteno: false,
     });
@@ -736,5 +735,43 @@ export const zakazkyApi = {
 
   resetujDemoData(): void {
     dbs.resetujDb();
+  },
+
+  // --- REQ-F-25: Vytvoření nového zákazníka ---
+  vytvorZakaznika(
+    relace: SessionData | null,
+    vstup: { nazev_spolecnosti: string; kontaktni_osoba: string; email: string }
+  ): Zakaznik {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+
+    const nazevSpolecnosti = vstup.nazev_spolecnosti.trim();
+    const kontaktniOsoba = vstup.kontaktni_osoba.trim();
+    const email = vstup.email.trim().toLowerCase();
+
+    if (!nazevSpolecnosti) throw new Error('Název společnosti je povinný.');
+    if (!kontaktniOsoba) throw new Error('Kontaktní osoba je povinná.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error('Zadejte platnou e-mailovou adresu.');
+    }
+
+    const stavajici = dbs.ziskejZakazniky();
+    if (stavajici.some((z) => z.email.toLowerCase() === email)) {
+      throw new Error('Zákazník s touto e-mailovou adresou již existuje.');
+    }
+
+    const pouzitaCisla = stavajici
+      .map((z) => Number(z.id_zakaznika.match(/z-klient-(\d+)$/)?.[1] || 0))
+      .filter((cislo) => cislo > 0);
+    const noveCislo = (Math.max(0, ...pouzitaCisla) + 1).toString().padStart(3, '0');
+
+    const novy: Zakaznik = {
+      id_zakaznika: `z-klient-${noveCislo}`,
+      nazev_spolecnosti: nazevSpolecnosti,
+      kontaktni_osoba: kontaktniOsoba,
+      email,
+    };
+
+    dbs.ulozZakaznika(novy);
+    return novy;
   },
 };

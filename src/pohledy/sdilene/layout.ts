@@ -86,6 +86,10 @@ export function vykresliLayout(params: {
     });
   }
 
+  if (relace.role === 'MANAZER') {
+    navPolozky.push({ cesta: '/zakaznici', label: 'Správa zákazníků' });
+  }
+
   const navHtml = navPolozky
     .map(
       (item) => `

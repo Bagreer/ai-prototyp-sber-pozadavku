@@ -75,6 +75,17 @@ export const dbs = {
     return this.nactiDb().zakaznici.find((z) => z.id_zakaznika === idZakaznika);
   },
 
+  ulozZakaznika(zakaznik: Zakaznik): void {
+    const db = this.nactiDb();
+    const index = db.zakaznici.findIndex((z) => z.id_zakaznika === zakaznik.id_zakaznika);
+    if (index >= 0) {
+      db.zakaznici[index] = zakaznik;
+    } else {
+      db.zakaznici.push(zakaznik);
+    }
+    this.ulozDb(db);
+  },
+
   ziskejZakazky(): Zakazka[] {
     return this.nactiDb().zakazky;
   },

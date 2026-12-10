@@ -5,6 +5,7 @@ import {
   pripojLogikuManazera,
   vykresliManazerDetail,
   vykresliManazerPrehled,
+  vykresliSpravuZakazniku,
 } from './pohledy/manazer/manazerView';
 import {
   pripojLogikuPozorovatele,
@@ -79,6 +80,11 @@ function vykresliAplikaci(stav: StavAplikace): void {
       } else {
         obsahHtml = vykresliZakaznikDetail(detail);
       }
+    } else if (rozparsovano.stranka === 'zakaznici') {
+      if (relace.role !== 'MANAZER') {
+        throw new Error('Přístup odepřen (RBAC): Správu zákazníků smí používat pouze manažer projektu.');
+      }
+      obsahHtml = vykresliSpravuZakazniku(prehled.zakaznici);
     } else {
       // Výchozí přehled podle přihlášené role
       if (relace.role === 'MANAZER') {

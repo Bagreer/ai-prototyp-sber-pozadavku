@@ -1,7 +1,7 @@
 import { AppAkce } from "../akce/typyAkci";
 
 export interface RozparsovanaCesta {
-  stranka: 'prihlaseni' | 'prehled' | 'zakazka' | 'to-be' | 'emaily';
+  stranka: 'prihlaseni' | 'prehled' | 'zakazka' | 'to-be' | 'emaily' | 'zakaznici';
   paramId?: string;
 }
 
@@ -33,6 +33,9 @@ export const router = {
     if (cista.startsWith('/zakazka/')) {
       const id = cista.replace('/zakazka/', '').trim();
       return { stranka: 'zakazka', paramId: id };
+    }
+    if (cista === '/zakaznici') {
+      return { stranka: 'zakaznici' };
     }
     return { stranka: 'prehled' };
   },

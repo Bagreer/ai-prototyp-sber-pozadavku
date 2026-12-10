@@ -50,6 +50,13 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
       };
     }
 
+    case 'VYTVORIT_ZAKAZNIKA': {
+      const novy = zakazkyApi.vytvorZakaznika(relace, akce.payload);
+      return {
+        zprava: `Zákazník ${novy.nazev_spolecnosti} byl vytvořen (${novy.id_zakaznika}).`,
+      };
+    }
+
     case 'SJEDNAT_SCHUZKU': {
       zakazkyApi.sjednejSchuzku(relace, akce.payload);
       return { zprava: 'Schůzka byla sjednána ve stavu "plánovaná" (UC-01).' };

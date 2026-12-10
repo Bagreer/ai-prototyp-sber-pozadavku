@@ -6,6 +6,7 @@ import {
   formatujDatumCas,
   ziskejStitekStavu,
 } from '../sdilene/layout';
+import { Zakaznik } from '../../types/domain';
 
 export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
   const { zakazky, zakaznici, uzivatele, notifikace } = prehled;
@@ -17,12 +18,12 @@ export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
         <h3>Systémová upozornění a hlášení pro manažera (${notifikace.length})</h3>
         <ul class="clean-list">
           ${notifikace
-            .slice(0, 5)
-            .map(
-              (n) =>
-                `<li><strong>${formatujDatumCas(n.datum)}:</strong> ${escapeHtml(n.text)}</li>`
-            )
-            .join('')}
+        .slice(0, 5)
+        .map(
+          (n) =>
+            `<li><strong>${formatujDatumCas(n.datum)}:</strong> ${escapeHtml(n.text)}</li>`
+        )
+        .join('')}
         </ul>
       </div>`
       : '';
@@ -40,8 +41,8 @@ export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
           <td>${formatujDatumCas(z.termin_pozorovani)}</td>
           <td>
             <button type="button" class="btn btn-primary btn-sm" data-open-zakazka="${escapeHtml(
-              z.id_zakazky
-            )}">
+        z.id_zakazky
+      )}">
               Řídit zakázku
             </button>
           </td>
@@ -160,49 +161,46 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
       <div class="parallel-box">
         <div>
           <strong>Větev A – Schůzka se zástupci oddělení (UC-03):</strong>
-          ${
-            zakazka.schuzka_oddeleni_dokoncena
-              ? '<span class="badge badge-success">Dokončeno ✓</span>'
-              : '<span class="badge badge-warning">Čeká na provedení</span>'
-          }
+          ${zakazka.schuzka_oddeleni_dokoncena
+      ? '<span class="badge badge-success">Dokončeno ✓</span>'
+      : '<span class="badge badge-warning">Čeká na provedení</span>'
+    }
         </div>
         <div>
           <strong>Větev B – Příprava na on-site pozorování:</strong>
-          ${
-            zakazka.priprava_pozorovani_dokoncena
-              ? '<span class="badge badge-success">Dokončeno ✓</span>'
-              : `<span class="badge badge-warning">Nedokončeno</span>
+          ${zakazka.priprava_pozorovani_dokoncena
+      ? '<span class="badge badge-success">Dokončeno ✓</span>'
+      : `<span class="badge badge-warning">Nedokončeno</span>
                  <button type="button" class="btn btn-sm btn-primary" id="btn-dokoncit-pripravu">Označit přípravu za hotovou</button>`
-          }
+    }
         </div>
       </div>
 
-      ${
-        planovaneSchuzky.length > 0
-          ? `
+      ${planovaneSchuzky.length > 0
+      ? `
         <h4>Plánované schůzky k provedení:</h4>
         ${planovaneSchuzky
-          .map(
-            (s) => `
+        .map(
+          (s) => `
           <div class="sub-box">
             <div><strong>${escapeHtml(s.nazev)}</strong> (${formatujDatumCas(s.termin)}) – ${escapeHtml(
-              s.popis
-            )}</div>
+            s.popis
+          )}</div>
             <div class="inline-form">
               <input type="text" id="zapis-${escapeHtml(
-                s.id_schuzky
-              )}" placeholder="Zápis z průběhu schůzky (povinné)..." />
+            s.id_schuzky
+          )}" placeholder="Zápis z průběhu schůzky (povinné)..." />
               <button type="button" class="btn btn-sm btn-primary" data-provest-schuzku="${escapeHtml(
-                s.id_schuzky
-              )}">
+            s.id_schuzky
+          )}">
                 Zaznamenat provedení schůzky
               </button>
             </div>
           </div>`
-          )
-          .join('')}`
-          : ''
-      }
+        )
+        .join('')}`
+      : ''
+    }
 
       <h4>Sjednat novou schůzku (REQ-F-02 / UC-01)</h4>
       <form id="form-sjednat-schuzku" class="inline-form">
@@ -216,22 +214,21 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
         <button type="submit" class="btn btn-secondary btn-sm">+ Sjednat schůzku</button>
       </form>
 
-      ${
-        provedeneSchuzky.length > 0
-          ? `
+      ${provedeneSchuzky.length > 0
+      ? `
         <h4>Zápisy z provedených schůzek (${provedeneSchuzky.length}):</h4>
         <ul class="clean-list">
           ${provedeneSchuzky
-            .map((s) => {
-              const zap = zaznamy_schuzek.find((z) => z.id_schuzky === s.id_schuzky);
-              return `<li><strong>${escapeHtml(s.nazev)}</strong>: ${escapeHtml(
-                zap?.popis_prubehu || 'Bez zápisu'
-              )}</li>`;
-            })
-            .join('')}
+        .map((s) => {
+          const zap = zaznamy_schuzek.find((z) => z.id_schuzky === s.id_schuzky);
+          return `<li><strong>${escapeHtml(s.nazev)}</strong>: ${escapeHtml(
+            zap?.popis_prubehu || 'Bez zápisu'
+          )}</li>`;
+        })
+        .join('')}
         </ul>`
-          : ''
-      }
+      : ''
+    }
     </div>
   `;
 
@@ -239,48 +236,43 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
     <div class="card">
       <h3>2. On-site pozorování a prodloužení termínu (REQ-F-06 až REQ-F-08)</h3>
       <p>
-        <strong>Pozorovací tým:</strong> ${
-          pozorovatele.map((p) => escapeHtml(p.jmeno)).join(', ') || 'Nepřiřazeno'
-        } |
+        <strong>Pozorovací tým:</strong> ${pozorovatele.map((p) => escapeHtml(p.jmeno)).join(', ') || 'Nepřiřazeno'
+    } |
         <strong>Termín pozorování:</strong> ${formatujDatumCas(zakazka.termin_pozorovani)} |
-        <strong>Stav:</strong> ${
-          zakazka.pozorovani_dokonceno
-            ? '<span class="badge badge-success">Dokončeno ✓</span>'
-            : '<span class="badge badge-warning">Probíhá</span>'
-        }
+        <strong>Stav:</strong> ${zakazka.pozorovani_dokonceno
+      ? '<span class="badge badge-success">Dokončeno ✓</span>'
+      : '<span class="badge badge-warning">Probíhá</span>'
+    }
       </p>
 
-      ${
-        zakazka.upozorneni_3dny_odeslano && !zakazka.pozorovani_dokonceno
-          ? `<div class="alert alert-error">Upozornění (REQ-F-21): Do termínu pozorování zbývají nejvýše 3 dny a pozorování ještě není dokončeno!</div>`
-          : ''
-      }
+      ${zakazka.upozorneni_3dny_odeslano && !zakazka.pozorovani_dokonceno
+      ? `<div class="alert alert-error">Upozornění (REQ-F-21): Do termínu pozorování zbývají nejvýše 3 dny a pozorování ještě není dokončeno!</div>`
+      : ''
+    }
 
-      ${
-        !zakazka.pozorovani_dokonceno && zakazka.stav === 'V realizaci'
-          ? `
+      ${!zakazka.pozorovani_dokonceno && zakazka.stav === 'V realizaci'
+      ? `
         <form id="form-prodlouzeni" class="inline-form">
           <input type="datetime-local" id="prod-termin" value="2026-12-16T16:00" required />
           <input type="text" id="prod-duvod" placeholder="Důvod žádosti o prodloužení času..." required />
           <button type="submit" class="btn btn-warning btn-sm">Požádat zákazníka o prodloužení (REQ-F-06)</button>
         </form>`
-          : ''
-      }
+      : ''
+    }
 
       <h4>Záznamy z pozorování (${zaznamy_pozorovani.length}):</h4>
       <ul class="clean-list">
-        ${
-          zaznamy_pozorovani.length > 0
-            ? zaznamy_pozorovani
-                .map(
-                  (zp) =>
-                    `<li><strong>${formatujDatumCas(zp.datum_porizeni)}:</strong> ${escapeHtml(
-                      zp.popis_zjisteni
-                    )}</li>`
-                )
-                .join('')
-            : '<li class="muted">Zatím nebyly vloženy žádné záznamy z pozorování.</li>'
-        }
+        ${zaznamy_pozorovani.length > 0
+      ? zaznamy_pozorovani
+        .map(
+          (zp) =>
+            `<li><strong>${formatujDatumCas(zp.datum_porizeni)}:</strong> ${escapeHtml(
+              zp.popis_zjisteni
+            )}</li>`
+        )
+        .join('')
+      : '<li class="muted">Zatím nebyly vloženy žádné záznamy z pozorování.</li>'
+    }
       </ul>
     </div>
   `;
@@ -294,18 +286,16 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
         Odhad pracnosti: <strong>${zakazka.casovy_odhad_hodiny} hod</strong>
       </p>
 
-      ${
+      ${zakazka.zjistene_problemy
+      ? `<div class="sub-box"><strong>Zjištěné problémy / připomínky:</strong> ${escapeHtml(
         zakazka.zjistene_problemy
-          ? `<div class="sub-box"><strong>Zjištěné problémy / připomínky:</strong> ${escapeHtml(
-              zakazka.zjistene_problemy
-            )}</div>`
-          : ''
-      }
+      )}</div>`
+      : ''
+    }
 
       <div class="workflow-actions">
-        ${
-          zakazka.stav === 'V realizaci' && zakazka.pocet_kol_uprav > 0
-            ? `
+        ${zakazka.stav === 'V realizaci' && zakazka.pocet_kol_uprav > 0
+      ? `
           <div class="sub-box">
             <strong>Krok UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
             <div class="inline-form">
@@ -313,20 +303,18 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
               <button type="button" class="btn btn-primary btn-sm" id="btn-uc10">Uložit hodnocení úprav (UC-10)</button>
             </div>
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'V realizaci' && zakazka.pozorovani_dokonceno
-            ? `<button type="button" class="btn btn-primary" id="btn-uc05">
+        ${zakazka.stav === 'V realizaci' && zakazka.pozorovani_dokonceno
+      ? `<button type="button" class="btn btn-primary" id="btn-uc05">
                 Společně zkompletovat požadavky (UC-05)
               </button>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Zkompletována s možnými nedostatky'
-            ? `
+        ${zakazka.stav === 'Zkompletována s možnými nedostatky'
+      ? `
           <div class="sub-box">
             <strong>Krok UC-06: Společné posouzení úplnosti a proveditelnosti</strong>
             <div class="inline-form">
@@ -334,12 +322,11 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
               <button type="button" class="btn btn-primary" id="btn-uc06">Potvrdit úplnost a proveditelnost (UC-06)</button>
             </div>
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Kompletní po úpravě'
-            ? `
+        ${zakazka.stav === 'Kompletní po úpravě'
+      ? `
           <div class="sub-box">
             <strong>Krok UC-07: Společná schůzka se zákazníkem po zkompletování</strong>
             <div class="inline-form">
@@ -347,53 +334,49 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
               <button type="button" class="btn btn-primary" id="btn-uc07">Zaznamenat společnou schůzku (UC-07)</button>
             </div>
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Ve finální verzi ladění'
-            ? `
+        ${zakazka.stav === 'Ve finální verzi ladění'
+      ? `
           <div class="sub-box">
             <strong>Krok UC-08: Společné doladění zadání a požadavků</strong>
             <textarea id="inp-specifikace" rows="3">${escapeHtml(
-              zakazka.specifikace_zadani
-            )}</textarea>
+        zakazka.specifikace_zadani
+      )}</textarea>
             <button type="button" class="btn btn-primary" id="btn-uc08" style="margin-top:0.5rem;">
               Dokončit ladění a předat k odhadům vývojáři (UC-08)
             </button>
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Čeká na vypracování odhadů'
-            ? `<div class="alert alert-success">Čeká se na vývojáře (${escapeHtml(
-                vyvojar?.jmeno || ''
-              )}), až v své záložce vypracuje časové odhady a odhad zdrojů (UC-09).</div>`
-            : ''
-        }
+        ${zakazka.stav === 'Čeká na vypracování odhadů'
+      ? `<div class="alert alert-success">Čeká se na vývojáře (${escapeHtml(
+        vyvojar?.jmeno || ''
+      )}), až v své záložce vypracuje časové odhady a odhad zdrojů (UC-09).</div>`
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Čeká na odeslání'
-            ? `<button type="button" class="btn btn-primary" id="btn-odeslat-zadani">
+        ${zakazka.stav === 'Čeká na odeslání'
+      ? `<button type="button" class="btn btn-primary" id="btn-odeslat-zadani">
                 Odeslat finální zadání zákazníkovi e-mailem (REQ-F-15)
               </button>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Čeká na schválení'
-            ? `
+        ${zakazka.stav === 'Čeká na schválení'
+      ? `
           <div class="sub-box">
             <p>Zadání bylo odesláno zákazníkovi (${escapeHtml(
-              zakaznik?.email || ''
-            )}). Čeká se na jeho reakci (nebo automatické schválení po 48 h).</p>
+        zakaznik?.email || ''
+      )}). Čeká se na jeho reakci (nebo automatické schválení po 48 h).</p>
             <button type="button" class="btn btn-warning btn-sm" id="btn-upominka">
               Odeslat upomínku zákazníkovi (REQ-F-20)
             </button>
           </div>`
-            : ''
-        }
+      : ''
+    }
       </div>
 
       <h4>Specifikované požadavky (${pozadavky.length})</h4>
@@ -409,11 +392,10 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
             </tr>
           </thead>
           <tbody>
-            ${
-              pozadavky.length > 0
-                ? pozadavky
-                    .map(
-                      (p) => `
+            ${pozadavky.length > 0
+      ? pozadavky
+        .map(
+          (p) => `
                 <tr>
                   <td>${escapeHtml(p.nazev)}</td>
                   <td>${p.je_funkcni ? 'Funkční' : 'Nefunkční'}</td>
@@ -421,10 +403,10 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
                   <td>${p.odhad_casu} hod</td>
                   <td>${p.odhad_nakladu.toLocaleString('cs-CZ')} Kč</td>
                 </tr>`
-                    )
-                    .join('')
-                : '<tr><td colspan="5" class="muted">Zatím nejsou zadány žádné požadavky.</td></tr>'
-            }
+        )
+        .join('')
+      : '<tr><td colspan="5" class="muted">Zatím nejsou zadány žádné požadavky.</td></tr>'
+    }
           </tbody>
         </table>
       </div>
@@ -439,8 +421,8 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
     zakazka.nazev
   )}</h1>
         <p class="muted">Zákazník: <strong>${escapeHtml(
-          zakaznik?.nazev_spolecnosti || ''
-        )}</strong> (${escapeHtml(zakaznik?.email || '')})</p>
+    zakaznik?.nazev_spolecnosti || ''
+  )}</strong> (${escapeHtml(zakaznik?.email || '')})</p>
       </div>
       <div>${ziskejStitekStavu(zakazka.stav)}</div>
     </div>
@@ -483,6 +465,19 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
         termin_pozorovani: new Date(terminRaw).toISOString(),
         popis_mandatu,
       },
+    });
+  });
+
+  const formNovyZakaznik = root.querySelector<HTMLFormElement>('#form-novy-zakaznik');
+  formNovyZakaznik?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nazev_spolecnosti = root.querySelector<HTMLInputElement>('#z-nazev')?.value || '';
+    const kontaktni_osoba = root.querySelector<HTMLInputElement>('#z-kontakt')?.value || '';
+    const email = root.querySelector<HTMLInputElement>('#z-email')?.value || '';
+
+    dispatcher.dispatch({
+      type: 'VYTVORIT_ZAKAZNIKA',
+      payload: { nazev_spolecnosti, kontaktni_osoba, email },
     });
   });
 
@@ -596,4 +591,65 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
       payload: { id_zakazky: idZakazky },
     });
   });
+}
+
+export function vykresliSpravuZakazniku(zakaznici: Zakaznik[]): string {
+  const radky = zakaznici
+    .map(
+      (z) => `
+        <tr>
+          <td><strong>${escapeHtml(z.id_zakaznika)}</strong></td>
+          <td>${escapeHtml(z.nazev_spolecnosti)}</td>
+          <td>${escapeHtml(z.kontaktni_osoba)}</td>
+          <td>${escapeHtml(z.email)}</td>
+        </tr>`
+    )
+    .join('');
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1>Správa zákazníků</h1>
+        <p class="muted">Evidence odběratelů dostupných při založení zakázky.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Přehled zákazníků (${zakaznici.length})</h2>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Společnost</th>
+              <th>Kontaktní osoba</th>
+              <th>E-mail</th>
+            </tr>
+          </thead>
+          <tbody>${radky}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Vytvořit nového zákazníka</h2>
+      <form id="form-novy-zakaznik" class="form-grid">
+        <div class="form-group">
+          <label for="z-nazev">Název společnosti *</label>
+          <input id="z-nazev" type="text" required placeholder="Např. Nová firma s.r.o." />
+        </div>
+        <div class="form-group">
+          <label for="z-kontakt">Kontaktní osoba *</label>
+          <input id="z-kontakt" type="text" required placeholder="Jméno a příjmení" />
+        </div>
+        <div class="form-group">
+          <label for="z-email">E-mail *</label>
+          <input id="z-email" type="email" required placeholder="kontakt@firma.cz" />
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">+ Vytvořit zákazníka</button>
+        </div>
+      </form>
+    </div>
+  `;
 }

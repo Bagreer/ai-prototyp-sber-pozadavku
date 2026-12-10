@@ -39,15 +39,12 @@ class AppDispatcher {
       };
     }
 
+    const zmenaCesty = () => {
+      this.dispatch(router.prevedCestuNaAkci(router.ziskejAktualniCestu()));
+    };
+
     // Lokální navigace přes hash URL
-    window.addEventListener('hashchange', () => {
-      const relace = this.ziskejRelaci();
-      if (relace) {
-        relace.aktualni_cesta = router.ziskejAktualniCestu();
-        this.ulozRelaci(relace);
-      }
-      this.notifikuj();
-    });
+    window.addEventListener('popstate', zmenaCesty);
   }
 
   public prihlasSe(listener: Listener): void {

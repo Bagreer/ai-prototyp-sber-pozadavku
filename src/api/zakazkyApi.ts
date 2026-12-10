@@ -527,8 +527,13 @@ export const zakazkyApi = {
     zapis: string
   ): void {
     authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const platnaRelace = authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(platnaRelace, zakazka, dbs.ziskejPozorovaciTymy());
+    if (zakazka.stav !== 'Kompletní po úpravě') {
+      throw new Error('UC-07 lze provést pouze ve stavu „Kompletní po úpravě“.');
+    }
 
     stavovyAutomat.overPrechod(zakazka.stav, 'Ve finální verzi ladění');
     const idSchuzky = `SCH-${Date.now()}`;

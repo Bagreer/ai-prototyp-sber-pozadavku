@@ -12,3 +12,4 @@
 - Přidána podpora více jednotlivých vývojářů a více členů pozorovacího týmu; manažer může při založení zakázky vybrat odpovědného vývojáře a více pozorovatelů, kteří budou přiřazeni k zakázce.
 - Odsouhlasení přípravy na on-site pozorování je nyní dostupné pouze přiřazenému členu pozorovacího týmu; manažer může stav pouze sledovat.
 - Tlačítko odsouhlasení přípravy on-site pozorování je aktivní pouze ve stavu zakázky „V realizaci“; před úvodní schůzkou manažera se zákazníkem je tlačítko neaktivní a zobrazí se stav čekání.
+- Vývojář má na přiřazené zakázce přístup k akci „Společná schůzka se zákazníkem po zkompletování“ (UC-07); provedení akce je omezeno na stav „Kompletní po úpravě“ a přiřazeného vývojáře nebo manažera.

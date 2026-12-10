@@ -134,7 +134,7 @@ export function vytvorVychoziData(): DatabaseSchema {
         popis_prubehu: 'Zákazník potvrdil rozsah 3 skladových hal a požadavek na offline režim.',
       },
       {
-        id_zaznamu_ze_schuzek: 'ZAP-002',
+        id_zaznamu_ze_schuzky: 'ZAP-002',
         id_schuzky: 'SCH-002',
         datum_schuzky: '2026-12-06T14:00:00.000Z',
         popis_prubehu: 'Vedoucí skladu upozornil na slabé Wi-Fi pokrytí v zadní expediční zóně.',

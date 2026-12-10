@@ -185,7 +185,8 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
       zakazkyApi.provedSpolecnouSchuzkuSeZakaznikem(
         relace,
         akce.payload.id_zakazky,
-        akce.payload.zapis
+        akce.payload.zapis,
+        akce.payload.datum_schuzky
       );
       return { zprava: 'Společná schůzka se zákazníkem byla zaznamenána (UC-07).' };
     }

@@ -15,3 +15,5 @@
 - Tlačítko odsouhlasení přípravy on-site pozorování je aktivní pouze ve stavu zakázky „V realizaci“; před úvodní schůzkou manažera se zákazníkem je tlačítko neaktivní a zobrazí se stav čekání.
 - Vývojář má na přiřazené zakázce přístup k akci „Společná schůzka se zákazníkem po zkompletování“ (UC-07); provedení akce je omezeno na stav „Kompletní po úpravě“ a přiřazeného vývojáře nebo manažera.
 - Odstraněna navigační položka a tlačítko modelu TO-BE z rozhraní vývojáře; přihlašovací popis již tuto položku neuvádí.
+- Datum a čas schůzky lze měnit pouze u schůzek ve stavu „plánovaná“; po provedení je termín uložen také do zápisu ze schůzky.
+- Schůzka „Společná konzultační schůzka se zákazníkem (UC-07)“ nyní vyžaduje zadání data a času, který se zobrazí ve zápisech i provedených schůzkách.

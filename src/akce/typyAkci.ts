@@ -92,7 +92,7 @@ export type AppAkce =
   }
   | {
     type: 'PROVEST_SPOLECNOU_SCHUZKU';
-    payload: { id_zakazky: string; zapis: string };
+    payload: { id_zakazky: string; zapis: string; datum_schuzky: string };
   }
   | {
     type: 'DOLADIT_ZADANI';

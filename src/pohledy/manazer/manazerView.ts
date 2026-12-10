@@ -256,9 +256,9 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
           ${provedeneSchuzky
         .map((s) => {
           const zap = zaznamy_schuzek.find((z) => z.id_schuzky === s.id_schuzky);
-          return `<li><strong>${escapeHtml(s.nazev)}</strong>: ${escapeHtml(
-            zap?.popis_prubehu || 'Bez zápisu'
-          )}</li>`;
+          return `<li><strong>${escapeHtml(s.nazev)}</strong>${zap
+            ? ` (${formatujDatumCas(zap.datum_schuzky)})`
+            : ''}: ${escapeHtml(zap?.popis_prubehu || 'Bez zápisu')}</li>`;
         })
         .join('')}
         </ul>`
@@ -382,6 +382,7 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
           <div class="sub-box">
             <strong>Krok UC-07: Společná schůzka se zákazníkem po zkompletování</strong>
             <div class="inline-form">
+              <input type="datetime-local" id="termin-uc07" required />
               <input type="text" id="inp-zapis-uc07" placeholder="Zápis ze společné schůzky se zákazníkem..." />
               <button type="button" class="btn btn-primary" id="btn-uc07">Zaznamenat společnou schůzku (UC-07)</button>
             </div>
@@ -645,9 +646,18 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
 
   root.querySelector<HTMLButtonElement>('#btn-uc07')?.addEventListener('click', () => {
     const zapis = root.querySelector<HTMLInputElement>('#inp-zapis-uc07')?.value || '';
+    const terminLocal = root.querySelector<HTMLInputElement>('#termin-uc07')?.value || '';
+    if (!terminLocal) {
+      window.alert('Datum a čas společné schůzky jsou povinné.');
+      return;
+    }
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'SPOLECNA_SCHUZKA', data: { zapis } },
+      payload: {
+        id_zakazky: idZakazky,
+        akce: 'SPOLECNA_SCHUZKA',
+        data: { zapis, datum_schuzky: new Date(terminLocal).toISOString() },
+      },
     });
   });
 

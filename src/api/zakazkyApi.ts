@@ -248,6 +248,9 @@ export const zakazkyApi = {
     if (!vstup.termin) throw new Error('Nový datum a čas schůzky jsou povinné.');
     const schuzka = dbs.ziskejSchuzky(vstup.id_zakazky).find((s) => s.id_schuzky === vstup.id_schuzky);
     if (!schuzka) throw new Error('Schůzka nenalezena.');
+    if (schuzka.stav !== 'plánovaná') {
+      throw new Error('Datum a čas lze měnit pouze u plánované schůzky.');
+    }
     schuzka.termin = vstup.termin;
     dbs.ulozSchuzku(schuzka);
   },
@@ -288,7 +291,7 @@ export const zakazkyApi = {
     dbs.pridejZaznamSchuzky({
       id_zaznamu_ze_schuzky: `ZAP-${Date.now()}`,
       id_schuzky: schuzka.id_schuzky,
-      datum_schuzky: dbs.ziskejVirtualniCas(),
+      datum_schuzky: schuzka.termin,
       popis_prubehu: zapisPrubehu.trim(),
     });
 
@@ -563,7 +566,8 @@ export const zakazkyApi = {
   provedSpolecnouSchuzkuSeZakaznikem(
     relace: SessionData | null,
     idZakazky: string,
-    zapis: string
+    zapis: string,
+    termin: string
   ): void {
     authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
     const platnaRelace = authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
@@ -573,6 +577,7 @@ export const zakazkyApi = {
     if (zakazka.stav !== 'Kompletní po úpravě') {
       throw new Error('UC-07 lze provést pouze ve stavu „Kompletní po úpravě“.');
     }
+    if (!termin) throw new Error('Datum a čas společné schůzky jsou povinné.');
 
     stavovyAutomat.overPrechod(zakazka.stav, 'Ve finální verzi ladění');
     const idSchuzky = `SCH-${Date.now()}`;
@@ -581,14 +586,14 @@ export const zakazkyApi = {
       id_zakazky: idZakazky,
       nazev: 'Společná konzultační schůzka se zákazníkem (UC-07)',
       popis: 'Konzultace zkompletovaných požadavků před finálním laděním.',
-      termin: dbs.ziskejVirtualniCas(),
+      termin: termin,
       stav: 'provedená',
       typ_schuzky: 'FINALNI_ZAKAZNIK',
     });
     dbs.pridejZaznamSchuzky({
       id_zaznamu_ze_schuzky: `ZAP-${Date.now()}`,
       id_schuzky: idSchuzky,
-      datum_schuzky: dbs.ziskejVirtualniCas(),
+      datum_schuzky: termin,
       popis_prubehu: zapis.trim() || 'Požadavky odsouhlaseny k finálnímu doladění.',
     });
 
@@ -732,7 +737,12 @@ export const zakazkyApi = {
     } else if (akce === 'LADENI_ZADANI') {
       this.doladZadaniAPozadavky(relace, idZakazky, zakazka.specifikace_zadani);
     } else if (akce === 'SPOLECNA_SCHUZKA') {
-      this.provedSpolecnouSchuzkuSeZakaznikem(relace, idZakazky, data.zapis || '');
+      this.provedSpolecnouSchuzkuSeZakaznikem(
+        relace,
+        idZakazky,
+        data.zapis || '',
+        data.datum_schuzky || ''
+      );
     } else if (akce === 'PREDELANI_ZADANI') {
       this.zhodnotRozsahDodatecnychUprav(relace, idZakazky, zakazka.zjistene_problemy);
       delete souhlasy.PREDELANI_ZADANI;

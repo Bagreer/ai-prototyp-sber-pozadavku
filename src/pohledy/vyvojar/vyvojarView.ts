@@ -270,6 +270,7 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
             ? `
           <div class="sub-box">
             <strong>UC-07: Společná schůzka se zákazníkem po zkompletování</strong>
+            <input type="datetime-local" id="termin-dev-uc07" required />
             <input type="text" id="dev-zapis-uc07" placeholder="Zápis ze společné schůzky..." />
             <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc07" style="margin-top:0.5rem;">
               Zaznamenat společnou schůzku
@@ -432,9 +433,18 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
 
   root.querySelector<HTMLButtonElement>('#btn-dev-uc07')?.addEventListener('click', () => {
     const zapis = root.querySelector<HTMLInputElement>('#dev-zapis-uc07')?.value || '';
+    const terminLocal = root.querySelector<HTMLInputElement>('#termin-dev-uc07')?.value || '';
+    if (!terminLocal) {
+      window.alert('Datum a čas společné schůzky jsou povinné.');
+      return;
+    }
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'SPOLECNA_SCHUZKA', data: { zapis } },
+      payload: {
+        id_zakazky: idZakazky,
+        akce: 'SPOLECNA_SCHUZKA',
+        data: { zapis, datum_schuzky: new Date(terminLocal).toISOString() },
+      },
     });
   });
 

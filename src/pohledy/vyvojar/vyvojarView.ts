@@ -66,7 +66,7 @@ export function vykresliToBeModelView(): string {
       <h3>Klíčové vazby na databázové entity a servisní úlohy</h3>
       <ul class="clean-list">
         <li><strong>Stavový automat zakázky:</strong> Řídí přechody mezi 10 definovanými stavy od <code>Nová</code> po <code>Schválená</code> / <code>Ukončená (nesplněno)</code>.</li>
-        <li><strong>Limit kol úprav (REQ-F-24):</strong> Maximálně 2 kola úprav. Při dosažení <code>pocet_kol_uprav &gt;= 2</code> se zakázka automaticky ukončí.</li>
+        <li><strong>Limit kol úprav (REQ-F-24):</strong> Zákazník může zadání odmítnout dvakrát a po každém odmítnutí následuje kolo úprav. Po třetím odmítnutí (<code>pocet_kol_uprav &gt;= 3</code>) se zakázka automaticky ukončí.</li>
         <li><strong>Časové lhůty (REQ-F-21, F-25, F-26):</strong> 3 dny před koncem pozorování varování manažerovi; 24 h bez reakce zákazníka upomínka; 48 h bez reakce automatické schválení.</li>
       </ul>
     </div>
@@ -204,7 +204,7 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
             <strong>UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
             <div class="inline-form">
               <input type="text" id="dev-hodnoceni" placeholder="Technický dopad úprav..." />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc10">Potvrdit (UC-10)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc10">Odsouhlasit hodnocení úprav (UC-10)</button>
             </div>
           </div>`
             : ''
@@ -225,6 +225,19 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
               <input type="text" id="dev-problemy" placeholder="Technické poznámky k proveditelnosti..." />
               <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc06">Potvrdit (UC-06)</button>
             </div>
+          </div>`
+            : ''
+        }
+
+        ${
+          zakazka.stav === 'Kompletní po úpravě'
+            ? `
+          <div class="sub-box">
+            <strong>UC-07: Společná schůzka se zákazníkem po zkompletování</strong>
+            <input type="text" id="dev-zapis-uc07" placeholder="Zápis ze společné schůzky..." />
+            <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc07" style="margin-top:0.5rem;">
+              Zaznamenat společnou schůzku
+            </button>
           </div>`
             : ''
         }
@@ -296,8 +309,11 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
               <option value="S">S (Should have)</option>
               <option value="C">C (Could have)</option>
             </select>
-            <input type="number" id="poz-cas" min="1" value="8" placeholder="Odhad hodin" required />
-            <input type="number" id="poz-naklady" min="0" step="500" value="9600" placeholder="Náklady (Kč)" required />
+            <label>Typ požadavku
+              <select id="poz-typ">...</select>
+            </label>
+            <input type="number" id="poz-cas" min="0" value="0" placeholder="Časový odhad (hodiny)" required />
+            <input type="number" id="poz-naklady" min="0" step="1" value="0" placeholder="Náklady (Kč), od 0 bez horního limitu" required />
             <button type="submit" class="btn btn-secondary btn-sm">Uložit požadavek</button>
           </div>
         </form>
@@ -316,7 +332,7 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
                 zakazka.odhad_zdroju || '1x Backend vývojář, 1x Frontend vývojář, 1x Tester'
               )}" placeholder="Odhad potřebných zdrojů (experti, licence)..." />
               <button type="button" class="btn btn-primary" id="btn-dokoncit-odhady">
-                Dokončit a odeslat odhady manažerovi (UC-09)
+                Odsouhlasit odhady a odeslat ke společnému schválení (UC-09)
               </button>
             </div>`
               : `<p class="muted">Odhad zdrojů: ${escapeHtml(
@@ -342,15 +358,15 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
   root.querySelector<HTMLButtonElement>('#btn-dev-uc10')?.addEventListener('click', () => {
     const hodnoceni = root.querySelector<HTMLInputElement>('#dev-hodnoceni')?.value || '';
     dispatcher.dispatch({
-      type: 'ZHODNOTIT_DODATECNE_UPRAVY',
-      payload: { id_zakazky: idZakazky, hodnoceni },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'PREDELANI_ZADANI', data: { hodnoceni } },
     });
   });
 
   root.querySelector<HTMLButtonElement>('#btn-dev-uc05')?.addEventListener('click', () => {
     dispatcher.dispatch({
-      type: 'ZKOMPLETUJ_POZADAVKY',
-      payload: { id_zakazky: idZakazky },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'ZKOMPLETOVANI' },
     });
   });
 
@@ -358,8 +374,8 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
     const zjistene_problemy =
       root.querySelector<HTMLInputElement>('#dev-problemy')?.value || '';
     dispatcher.dispatch({
-      type: 'POSOUDIT_UPLNOST',
-      payload: { id_zakazky: idZakazky, zjistene_problemy },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'PROVEDTELNOST', data: { zjistene_problemy } },
     });
   });
 
@@ -367,8 +383,16 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
     const specifikace_zadani =
       root.querySelector<HTMLTextAreaElement>('#dev-specifikace')?.value || '';
     dispatcher.dispatch({
-      type: 'DOLADIT_ZADANI',
-      payload: { id_zakazky: idZakazky, specifikace_zadani },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'LADENI_ZADANI', data: { specifikace_zadani } },
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>('#btn-dev-uc07')?.addEventListener('click', () => {
+    const zapis = root.querySelector<HTMLInputElement>('#dev-zapis-uc07')?.value || '';
+    dispatcher.dispatch({
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'SPOLECNA_SCHUZKA', data: { zapis } },
     });
   });
 
@@ -411,8 +435,8 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
   root.querySelector<HTMLButtonElement>('#btn-dokoncit-odhady')?.addEventListener('click', () => {
     const odhad_zdroju = root.querySelector<HTMLInputElement>('#dev-zdroje')?.value || '';
     dispatcher.dispatch({
-      type: 'DOKONCIT_ODHADY',
-      payload: { id_zakazky: idZakazky, odhad_zdroju },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'ODHADY', data: { odhad_zdroju } },
     });
   });
 }

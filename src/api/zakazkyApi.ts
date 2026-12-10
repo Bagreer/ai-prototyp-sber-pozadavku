@@ -132,8 +132,7 @@ export const zakazkyApi = {
   },
 
   overPristupKToBeModelu(relace: SessionData | null): void {
-    // Pouze Vývojář (primární požadavek) a Manažer mají přístup k TO-BE modelu
-    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+    authGuard.vyzadujRole(relace, ['VYVOJAR']);
   },
 
   // --- REQ-F-01: Zahájení procesu na základě mandátu ---
@@ -239,6 +238,31 @@ export const zakazkyApi = {
       stav: 'plánovaná',
       typ_schuzky: vstup.typ_schuzky,
     });
+  },
+
+  zmenDatumSchuzky(
+    relace: SessionData | null,
+    vstup: { id_zakazky: string; id_schuzky: string; termin: string }
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER']);
+    if (!vstup.termin) throw new Error('Nový datum a čas schůzky jsou povinné.');
+    const schuzka = dbs.ziskejSchuzky(vstup.id_zakazky).find((s) => s.id_schuzky === vstup.id_schuzky);
+    if (!schuzka) throw new Error('Schůzka nenalezena.');
+    schuzka.termin = vstup.termin;
+    dbs.ulozSchuzku(schuzka);
+  },
+
+  zmenTerminPozorovani(
+    relace: SessionData | null,
+    idZakazky: string,
+    novyTermin: string
+  ): void {
+    authGuard.vyzadujRole(relace, ['MANAZER', 'POZOROVATEL']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    if (!novyTermin) throw new Error('Nový termín pozorování je povinný.');
+    zakazka.termin_pozorovani = novyTermin;
+    dbs.ulozZakazku(zakazka);
   },
 
   // --- REQ-F-03 / UC-02 & REQ-F-04 / UC-03: Provedení schůzky ---
@@ -449,6 +473,13 @@ export const zakazkyApi = {
     if (zakazka.stav !== 'V realizaci' || zakazka.pocet_kol_uprav === 0) {
       throw new Error('Hodnocení dodatečných úprav se provádí po vrácení zadání zákazníkem.');
     }
+    const souhlasy = zakazka.souhlasy_akci?.PREDELANI_ZADANI || [];
+    if (!souhlasy.includes('MANAZER') || !souhlasy.includes('VYVOJAR')) {
+      throw new Error('Předělávání zadání musí odsouhlasit manažer i vývojář.');
+    }
+    if (!hodnoceniUprav.trim()) {
+      throw new Error('Hodnocení rozsahu dodatečných úprav je povinné.');
+    }
     zakazka.zjistene_problemy = `Kolo úprav #${zakazka.pocet_kol_uprav}: ${hodnoceniUprav.trim()}`;
     dbs.ulozZakazku(zakazka);
   },
@@ -477,6 +508,10 @@ export const zakazkyApi = {
     authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+    const souhlasy = zakazka.souhlasy_akci?.PROVEDTELNOST || [];
+    if (!souhlasy.includes('MANAZER') || !souhlasy.includes('VYVOJAR')) {
+      throw new Error('Vyhodnocení proveditelnosti musí odsouhlasit manažer i vývojář.');
+    }
 
     stavovyAutomat.overPrechod(zakazka.stav, 'Kompletní po úpravě');
     zakazka.stav = 'Kompletní po úpravě';
@@ -527,6 +562,10 @@ export const zakazkyApi = {
     authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+    const souhlasy = zakazka.souhlasy_akci?.LADENI_ZADANI || [];
+    if (!souhlasy.includes('MANAZER') || !souhlasy.includes('VYVOJAR')) {
+      throw new Error('Společné doladění zadání musí odsouhlasit manažer i vývojář.');
+    }
 
     stavovyAutomat.overPrechod(zakazka.stav, 'Čeká na vypracování odhadů');
     zakazka.specifikace_zadani = specifikaceZadani.trim() || zakazka.specifikace_zadani;
@@ -565,6 +604,98 @@ export const zakazkyApi = {
     });
   },
 
+  upravPozadavek(
+    relace: SessionData | null,
+    vstup: {
+      id_zakazky: string;
+      id_pozadavku: string;
+      nazev: string;
+      priorita: 'M' | 'S' | 'C';
+      je_funkcni: boolean;
+      odhad_casu: number;
+      odhad_nakladu: number;
+    }
+  ): void {
+    authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
+    if (!vstup.nazev.trim()) throw new Error('Název požadavku nesmí být prázdný.');
+    const pozadavek = dbs.ziskejPozadavky(vstup.id_zakazky).find(
+      (p) => p.id_pozadavku === vstup.id_pozadavku
+    );
+    if (!pozadavek) throw new Error('Požadavek nenalezen.');
+    dbs.ulozPozadavek({
+      ...pozadavek,
+      nazev: vstup.nazev.trim(),
+      priorita: vstup.priorita,
+      je_funkcni: vstup.je_funkcni,
+      odhad_casu: Math.max(0, Number(vstup.odhad_casu) || 0),
+      odhad_nakladu: Math.max(0, Number(vstup.odhad_nakladu) || 0),
+    });
+  },
+
+  schvalitAkci(
+    relace: SessionData | null,
+    idZakazky: string,
+    akce: 'ODHADY' | 'PROVEDTELNOST' | 'LADENI_ZADANI' | 'PREDELANI_ZADANI' | 'SPOLECNA_SCHUZKA' | 'ZKOMPLETOVANI',
+    data: Record<string, string> = {}
+  ): string {
+    const prihlaseny = authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
+    const zakazka = dbs.najdiZakazku(idZakazky);
+    if (!zakazka) throw new Error('Zakázka nenalezena.');
+    authGuard.overPristupKZakazce(prihlaseny, zakazka, dbs.ziskejPozorovaciTymy());
+
+    const souhlasy = { ...(zakazka.souhlasy_akci || {}) };
+    const role = prihlaseny.role;
+    if (role !== 'MANAZER' && role !== 'VYVOJAR') {
+      throw new Error('Akci může odsouhlasit pouze manažer nebo vývojář.');
+    }
+    const roleList = souhlasy[akce] || [];
+    const prvniSouhlas = roleList.length === 0;
+    if (akce === 'PREDELANI_ZADANI' && prvniSouhlas && !data.hodnoceni?.trim()) {
+      throw new Error('Před schválením předělávání zadejte hodnocení rozsahu úprav.');
+    }
+    if (!roleList.includes(role)) roleList.push(role);
+    souhlasy[akce] = roleList;
+    zakazka.souhlasy_akci = souhlasy;
+
+    if (prvniSouhlas) {
+      if (akce === 'ODHADY' && data.odhad_zdroju?.trim()) {
+        zakazka.odhad_zdroju = data.odhad_zdroju.trim();
+      } else if (akce === 'PROVEDTELNOST') {
+        zakazka.zjistene_problemy =
+          data.zjistene_problemy?.trim() || 'Bez kritických rozporů.';
+      } else if (akce === 'LADENI_ZADANI') {
+        zakazka.specifikace_zadani =
+          data.specifikace_zadani?.trim() || zakazka.specifikace_zadani;
+      } else if (akce === 'PREDELANI_ZADANI') {
+        zakazka.zjistene_problemy = data.hodnoceni.trim();
+      }
+    }
+
+    if (!roleList.includes('MANAZER') || !roleList.includes('VYVOJAR')) {
+      dbs.ulozZakazku(zakazka);
+      return `Souhlas role ${role === 'MANAZER' ? 'Manažer projektu' : 'Vývojář'} byl uložen. Čeká se na souhlas druhé role.`;
+    }
+
+    if (akce === 'PROVEDTELNOST') {
+      this.posouditUplnostAProveditelnost(relace, idZakazky, zakazka.zjistene_problemy);
+    } else if (akce === 'LADENI_ZADANI') {
+      this.doladZadaniAPozadavky(relace, idZakazky, zakazka.specifikace_zadani);
+    } else if (akce === 'SPOLECNA_SCHUZKA') {
+      this.provedSpolecnouSchuzkuSeZakaznikem(relace, idZakazky, data.zapis || '');
+    } else if (akce === 'PREDELANI_ZADANI') {
+      this.zhodnotRozsahDodatecnychUprav(relace, idZakazky, zakazka.zjistene_problemy);
+      delete souhlasy.PREDELANI_ZADANI;
+      zakazka.souhlasy_akci = souhlasy;
+      dbs.ulozZakazku(zakazka);
+    } else if (akce === 'ODHADY') {
+      this.dokonciVypracovaniOdhadu(relace, idZakazky, zakazka.odhad_zdroju);
+    } else if (akce === 'ZKOMPLETOVANI') {
+      this.zkompletujPozadavky(relace, idZakazky);
+    }
+
+    return 'Akce byla odsouhlasena manažerem i vývojářem a systém ji provedl.';
+  },
+
   smazPozadavek(relace: SessionData | null, idZakazky: string, idPozadavku: string): void {
     authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
     const zakazka = dbs.najdiZakazku(idZakazky);
@@ -575,12 +706,19 @@ export const zakazkyApi = {
   dokonciVypracovaniOdhadu(
     relace: SessionData | null,
     idZakazky: string,
-    odhadZdroju: string
+    odhadZdroju: string,
+    odhadTymovy?: string,
+    odhadDalsi?: string,
+    odhadPoznamky?: string
   ): void {
-    const vyvojar = authGuard.vyzadujRole(relace, ['VYVOJAR']);
+    const schvalujici = authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
-    authGuard.overPristupKZakazce(vyvojar, zakazka, []);
+    authGuard.overPristupKZakazce(schvalujici, zakazka, []);
+    const souhlasy = zakazka.souhlasy_akci?.ODHADY || [];
+    if (!souhlasy.includes('MANAZER') || !souhlasy.includes('VYVOJAR')) {
+      throw new Error('Odhady musí odsouhlasit manažer i vývojář.');
+    }
 
     const pozadavky = dbs.ziskejPozadavky(idZakazky);
     if (pozadavky.length === 0) {
@@ -591,6 +729,9 @@ export const zakazkyApi = {
     stavovyAutomat.overPrechod(zakazka.stav, 'Čeká na odeslání');
     zakazka.casovy_odhad_hodiny = soucetHodin;
     zakazka.odhad_zdroju = odhadZdroju.trim() || '1x Full-stack vývojář, 1x Tester';
+    zakazka.odhad_tymovy = odhadTymovy?.trim() || '';
+    zakazka.odhad_dalsi = odhadDalsi?.trim() || '';
+    zakazka.odhad_poznamky = odhadPoznamky?.trim() || '';
     zakazka.stav = 'Čeká na odeslání';
     zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
     dbs.ulozZakazku(zakazka);
@@ -678,12 +819,14 @@ export const zakazkyApi = {
       zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
       dbs.ulozZakazku(zakazka);
     } else {
-      // REQ-F-13 & REQ-F-24: Zvýšení počtu kol úprav a kontrola limitu < 2
+      // Po dvou kolech úprav zákazník může odmítnout ještě jednou; třetí odmítnutí zakázku ukončí.
       zakazka.pocet_kol_uprav += 1;
-      zakazka.zjistene_problemy = pripominky?.trim() || 'Zákazník požaduje doplnění zadání.';
+      const novaPripominka = pripominky?.trim() || 'Zákazník požaduje doplnění zadání.';
+      zakazka.zjistene_problemy = novaPripominka;
+      zakazka.pripominky_zadani = [...(zakazka.pripominky_zadani || []), novaPripominka];
       zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
 
-      if (zakazka.pocet_kol_uprav >= 2) {
+      if (zakazka.pocet_kol_uprav >= 3) {
         stavovyAutomat.overPrechod(zakazka.stav, 'Ukončená (nesplněno)');
         zakazka.stav = 'Ukončená (nesplněno)';
         dbs.ulozZakazku(zakazka);
@@ -695,7 +838,7 @@ export const zakazkyApi = {
             zakaznik.id_zakaznika,
             zakaznik.email,
             `Ukončení sběru požadavků – nesplnění limitu úprav (${idZakazky})`,
-            `Dobrý den, zadání zakázky "${zakazka.nazev}" nebylo schváleno ani po vyčerpání maximálního limitu 2 kol úprav. Sběr požadavků byl ukončen jako nesplněný (REQ-F-18 / REQ-F-24).`,
+            `Dobrý den, zadání zakázky "${zakazka.nazev}" nebylo schváleno ani po vyčerpání maximálního limitu 2 kol úprav. Po třetím odmítnutí byl sběr požadavků ukončen jako nesplněný (REQ-F-18 / REQ-F-24).`,
             'UKONCENI',
             true
           );

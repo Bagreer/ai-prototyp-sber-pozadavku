@@ -88,6 +88,18 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
     </div>
 
     <div class="card">
+      <h3>Termín on-site pozorování</h3>
+      <div class="inline-form">
+        <input type="datetime-local" id="obs-novy-termin" value="${escapeHtml(
+          zakazka.termin_pozorovani.slice(0,16)
+        )}" />
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-obs-zmenit-termin">
+          Změnit termín pozorování
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
       <h3>Vstupní podmínky pozorování (UC-04)</h3>
       <div class="parallel-box">
         <div>
@@ -222,6 +234,14 @@ export function pripojLogikuPozorovatele(root: HTMLElement, idZakazky?: string):
     dispatcher.dispatch({
       type: 'DOKONCIT_POZOROVANI',
       payload: { id_zakazky: idZakazky },
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>('#btn-obs-zmenit-termin')?.addEventListener('click', () => {
+    const terminRaw = root.querySelector<HTMLInputElement>('#obs-novy-termin')?.value || '';
+    dispatcher.dispatch({
+      type: 'ZMENIT_TERMIN_POZOROVANI',
+      payload: { id_zakazky: idZakazky, novy_termin: new Date(terminRaw).toISOString() },
     });
   });
 }

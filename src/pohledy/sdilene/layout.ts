@@ -75,7 +75,7 @@ export function vykresliLayout(params: {
     { cesta: '/prehled', label: 'Přehled zakázek' },
   ];
 
-  if (relace.role === 'VYVOJAR' || relace.role === 'MANAZER') {
+  if (relace.role === 'VYVOJAR') {
     navPolozky.push({ cesta: '/to-be', label: 'Model TO-BE (BPMN)' });
   }
 
@@ -116,7 +116,15 @@ export function vykresliLayout(params: {
       <div class="topbar-left">
         <div class="brand">
           <strong>Analýza &amp; sběr požadavků</strong>
-          <span class="brand-sub">Prototyp TO-BE</span>
+          <span class="brand-sub">${escapeHtml(
+            relace.role === 'MANAZER'
+              ? 'Manažer projektu'
+              : relace.role === 'VYVOJAR'
+              ? 'Vývojář'
+              : relace.role === 'POZOROVATEL'
+              ? 'Pozorovací tým'
+              : 'Zákazník'
+          )}</span>
         </div>
         <nav class="main-nav">${navHtml}</nav>
       </div>

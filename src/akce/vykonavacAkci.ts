@@ -42,6 +42,26 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
       };
     }
 
+    case 'ZMEDIT_DATUM_SCHUZKY': {
+      zakazkyApi.zmenDatumSchuzky(relace, akce.payload);
+      return { zprava: 'Datum a čas schůzky byly upraveny.' };
+    }
+
+    case 'ZMENIT_TERMIN_POZOROVANI': {
+      zakazkyApi.zmenTerminPozorovani(relace, akce.payload.id_zakazky, akce.payload.novy_termin);
+      return { zprava: 'Termín on-site pozorování byl změněn.' };
+    }
+
+    case 'UPRAVIT_POZADAVEK': {
+      zakazkyApi.upravPozadavek(relace, akce.payload);
+      return { zprava: 'Požadavek i jeho odhady byly upraveny.' };
+    }
+
+    case 'SCHVALIT_AKCI': {
+      const vysledek = zakazkyApi.schvalitAkci(relace, akce.payload.id_zakazky, akce.payload.akce, akce.payload.data);
+      return { zprava: vysledek };
+    }
+
     case 'VYTVORIT_ZAKAZKU': {
       const nova = zakazkyApi.vytvorZakazkuZMandatu(relace, akce.payload);
       return {
@@ -128,12 +148,13 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
     }
 
     case 'ZHODNOTIT_DODATECNE_UPRAVY': {
-      zakazkyApi.zhodnotRozsahDodatecnychUprav(
+      const vysledek = zakazkyApi.schvalitAkci(
         relace,
         akce.payload.id_zakazky,
-        akce.payload.hodnoceni
+        'PREDELANI_ZADANI',
+        { hodnoceni: akce.payload.hodnoceni }
       );
-      return { zprava: 'Rozsah dodatečných úprav byl zhodnocen (UC-10).' };
+      return { zprava: vysledek };
     }
 
     case 'ZKOMPLETUJ_POZADAVKY': {
@@ -142,12 +163,13 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
     }
 
     case 'POSOUDIT_UPLNOST': {
-      zakazkyApi.posouditUplnostAProveditelnost(
+      const vysledek = zakazkyApi.schvalitAkci(
         relace,
         akce.payload.id_zakazky,
-        akce.payload.zjistene_problemy
+        'PROVEDTELNOST',
+        { zjistene_problemy: akce.payload.zjistene_problemy }
       );
-      return { zprava: 'Úplnost a proveditelnost požadavků byla posouzena (UC-06).' };
+      return { zprava: vysledek };
     }
 
     case 'PROVEST_SPOLECNOU_SCHUZKU': {
@@ -160,12 +182,13 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
     }
 
     case 'DOLADIT_ZADANI': {
-      zakazkyApi.doladZadaniAPozadavky(
+      const vysledek = zakazkyApi.schvalitAkci(
         relace,
         akce.payload.id_zakazky,
-        akce.payload.specifikace_zadani
+        'LADENI_ZADANI',
+        { specifikace_zadani: akce.payload.specifikace_zadani }
       );
-      return { zprava: 'Zadání a požadavky byly doladěny. Vývojář může vypracovat odhady (UC-08).' };
+      return { zprava: vysledek };
     }
 
     case 'PRIDAT_POZADAVEK': {
@@ -179,12 +202,18 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
     }
 
     case 'DOKONCIT_ODHADY': {
-      zakazkyApi.dokonciVypracovaniOdhadu(
+      const vysledek = zakazkyApi.schvalitAkci(
         relace,
         akce.payload.id_zakazky,
-        akce.payload.odhad_zdroju
+        'ODHADY',
+        {
+          odhad_zdroju: akce.payload.odhad_zdroju,
+          odhad_tymovy: akce.payload.odhad_tymovy || '',
+          odhad_dalsi: akce.payload.odhad_dalsi || '',
+          odhad_poznamky: akce.payload.odhad_poznamky || '',
+        }
       );
-      return { zprava: 'Časové odhady a odhad zdrojů byly dokončeny (UC-09).' };
+      return { zprava: vysledek };
     }
 
     case 'ODESLAT_ZADANI_ZAKAZNIKOVI': {

@@ -307,7 +307,7 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
             <thead>
               <tr>
                 <th>Název požadavku</th>
-                <th>Typ</th>
+                <th>Funkčnost</th>
                 <th>Priorita</th>
                 <th>Čas</th>
                 <th>Náklady</th>
@@ -343,21 +343,34 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
         <form id="form-novy-pozadavek" class="sub-box" style="margin-top:1rem;">
           <strong>+ Přidat požadavek a odhad pracnosti</strong>
           <div class="form-grid" style="margin-top:0.5rem;">
-            <input type="text" id="poz-nazev" placeholder="Název požadavku..." required />
-            <select id="poz-typ">
-              <option value="true">Funkční (F)</option>
-              <option value="false">Nefunkční (NF)</option>
-            </select>
-            <select id="poz-priorita">
-              <option value="M">M (Must have)</option>
-              <option value="S">S (Should have)</option>
-              <option value="C">C (Could have)</option>
-            </select>
-            <label>Typ požadavku
-              <select id="poz-typ">...</select>
-            </label>
-            <input type="number" id="poz-cas" min="0" value="0" placeholder="Časový odhad (hodiny)" required />
-            <input type="number" id="poz-naklady" min="0" step="1" value="0" placeholder="Náklady (Kč), od 0 bez horního limitu" required />
+            <div class="form-group">
+              <label for="poz-nazev">Název požadavku</label>
+              <input type="text" id="poz-nazev" placeholder="Zadejte název požadavku" required />
+            </div>
+            <div class="form-group">
+              <label for="poz-typ">Funkčnost požadavku</label>
+              <select id="poz-typ">
+                <option value="true">Funkční (F)</option>
+                <option value="false">Nefunkční (NF)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="poz-priorita">Priorita</label>
+              <select id="poz-priorita">
+                <option value="M">M (Must have)</option>
+                <option value="S">S (Should have)</option>
+                <option value="C">C (Could have)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="poz-cas">Odhadovaný čas (hodiny)</label>
+              <input type="number" id="poz-cas" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="poz-naklady">Odhad nákladů (Kč)</label>
+              <input type="number" id="poz-naklady" min="0" step="1" value="0" required />
+              <small class="muted">Od 0 Kč, bez horního limitu.</small>
+            </div>
             <button type="submit" class="btn btn-secondary btn-sm">Uložit požadavek</button>
           </div>
         </form>

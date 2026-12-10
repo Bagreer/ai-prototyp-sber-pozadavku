@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11
+
+- Doplněny popisky všech parametrů požadavku ve formuláři vývojáře, opraven duplicitní výběr funkčnosti a upřesněno, že náklady začínají na 0 Kč bez horního limitu.
+
 ## 2026-12-10
 
 - Na základě schválené výjimky ze specifikace se povolují dvě kola úprav a zakázka se ukončí až při třetím odmítnutí (`pocet_kol_uprav >= 3`); počitadla a informace v UI byly sjednoceny na počet odmítnutí.

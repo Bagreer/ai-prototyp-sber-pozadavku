@@ -22,16 +22,30 @@ export function formatujDatumCas(iso: string): string {
   });
 }
 
-export function ziskejStitekRole(role: RoleUzivatele): string {
+export function ziskejNazevRole(role: RoleUzivatele): string {
   switch (role) {
     case 'MANAZER':
-      return '<span class="badge badge-manazer">Manažer projektu</span>';
+      return 'Manažer projektu';
     case 'VYVOJAR':
-      return '<span class="badge badge-vyvojar">Vývojář</span>';
+      return 'Vývojář';
     case 'POZOROVATEL':
-      return '<span class="badge badge-pozorovatel">Pozorovací tým</span>';
+      return 'Pozorovací tým';
     case 'ZAKAZNIK':
-      return '<span class="badge badge-zakaznik">Zákazník</span>';
+      return 'Zákazník';
+  }
+}
+
+export function ziskejStitekRole(role: RoleUzivatele): string {
+  const nazevRole = ziskejNazevRole(role);
+  switch (role) {
+    case 'MANAZER':
+      return `<span class="badge badge-manazer">${nazevRole}</span>`;
+    case 'VYVOJAR':
+      return `<span class="badge badge-vyvojar">${nazevRole}</span>`;
+    case 'POZOROVATEL':
+      return `<span class="badge badge-pozorovatel">${nazevRole}</span>`;
+    case 'ZAKAZNIK':
+      return `<span class="badge badge-zakaznik">${nazevRole}</span>`;
   }
 }
 

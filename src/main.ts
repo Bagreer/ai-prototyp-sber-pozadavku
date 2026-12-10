@@ -14,6 +14,7 @@ import {
 import {
   pripojSdilenouLogikuLayoutu,
   vykresliLayout,
+  ziskejNazevRole,
 } from './pohledy/sdilene/layout';
 import {
   pripojLogikuPrihlaseni,
@@ -36,6 +37,10 @@ const appRoot = document.getElementById('app')!;
 
 function vykresliAplikaci(stav: StavAplikace): void {
   const { relace, cesta, zprava } = stav;
+
+  document.title = relace
+    ? ziskejNazevRole(relace.role)
+    : 'Sběr a analýza požadavků - Prototyp TO-BE';
 
   // Pokud není uživatel v této záložce přihlášen, zobrazí se přihlášení pro danou záložku
   if (!relace || cesta === '/prihlaseni') {

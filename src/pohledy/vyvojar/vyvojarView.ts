@@ -103,12 +103,11 @@ export function vykresliVyvojarPrehled(prehled: PrehledProRoliDto): string {
             </tr>
           </thead>
           <tbody>
-            ${
-              zakazky.length > 0
-                ? zakazky
-                    .map((z) => {
-                      const klient = zakaznici.find((k) => k.id_zakaznika === z.id_zakaznika);
-                      return `
+            ${zakazky.length > 0
+      ? zakazky
+        .map((z) => {
+          const klient = zakaznici.find((k) => k.id_zakaznika === z.id_zakaznika);
+          return `
                   <tr>
                     <td><strong>${escapeHtml(z.id_zakazky)}</strong></td>
                     <td>${escapeHtml(z.nazev)}</td>
@@ -117,16 +116,16 @@ export function vykresliVyvojarPrehled(prehled: PrehledProRoliDto): string {
                     <td>${z.casovy_odhad_hodiny} hod</td>
                     <td>
                       <button type="button" class="btn btn-primary btn-sm" data-open-zakazka="${escapeHtml(
-                        z.id_zakazky
-                      )}">
+            z.id_zakazky
+          )}">
                         Otevřít zadání a odhady
                       </button>
                     </td>
                   </tr>`;
-                    })
-                    .join('')
-                : '<tr><td colspan="6" class="muted">Nemáte přiřazeny žádné zakázky.</td></tr>'
-            }
+        })
+        .join('')
+      : '<tr><td colspan="6" class="muted">Nemáte přiřazeny žádné zakázky.</td></tr>'
+    }
           </tbody>
         </table>
       </div>
@@ -174,55 +173,51 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
       <div class="card">
         <h3>Podklady z pozorování a schůzek (Read-only)</h3>
         <p><strong>Aktuální specifikace zadání:</strong><br/>${escapeHtml(
-          zakazka.specifikace_zadani
-        )}</p>
-        ${
-          zakazka.zjistene_problemy
-            ? `<div class="sub-box"><strong>Zjištěné problémy / připomínky:</strong> ${escapeHtml(
-                zakazka.zjistene_problemy
-              )}</div>`
-            : ''
-        }
+    zakazka.specifikace_zadani
+  )}</p>
+        ${zakazka.zjistene_problemy
+      ? `<div class="sub-box"><strong>Zjištěné problémy / připomínky:</strong> ${escapeHtml(
+        zakazka.zjistene_problemy
+      )}</div>`
+      : ''
+    }
 
         <h4>Záznamy z on-site pozorování (${zaznamy_pozorovani.length})</h4>
         <ul class="clean-list">
-          ${
-            zaznamy_pozorovani.length > 0
-              ? zaznamy_pozorovani
-                  .map(
-                    (z) =>
-                      `<li><strong>${formatujDatumCas(z.datum_porizeni)}:</strong> ${escapeHtml(
-                        z.popis_zjisteni
-                      )}</li>`
-                  )
-                  .join('')
-              : '<li class="muted">Žádné záznamy z pozorování.</li>'
-          }
+          ${zaznamy_pozorovani.length > 0
+      ? zaznamy_pozorovani
+        .map(
+          (z) =>
+            `<li><strong>${formatujDatumCas(z.datum_porizeni)}:</strong> ${escapeHtml(
+              z.popis_zjisteni
+            )}</li>`
+        )
+        .join('')
+      : '<li class="muted">Žádné záznamy z pozorování.</li>'
+    }
         </ul>
 
         <h4>Zápisy ze schůzek (${zaznamy_schuzek.length})</h4>
         <ul class="clean-list">
-          ${
-            zaznamy_schuzek.length > 0
-              ? zaznamy_schuzek
-                  .map(
-                    (z) =>
-                      `<li><strong>${formatujDatumCas(z.datum_schuzky)}:</strong> ${escapeHtml(
-                        z.popis_prubehu
-                      )}</li>`
-                  )
-                  .join('')
-              : '<li class="muted">Žádné zápisy ze schůzek.</li>'
-          }
+          ${zaznamy_schuzek.length > 0
+      ? zaznamy_schuzek
+        .map(
+          (z) =>
+            `<li><strong>${formatujDatumCas(z.datum_schuzky)}:</strong> ${escapeHtml(
+              z.popis_prubehu
+            )}</li>`
+        )
+        .join('')
+      : '<li class="muted">Žádné zápisy ze schůzek.</li>'
+    }
         </ul>
       </div>
 
       <div class="card">
         <h3>Společné kroky s manažerem &amp; Odhady (UC-05 až UC-10)</h3>
 
-        ${
-          zakazka.stav === 'V realizaci' && zakazka.pocet_kol_uprav > 0
-            ? `
+        ${zakazka.stav === 'V realizaci' && zakazka.pocet_kol_uprav > 0
+      ? `
           <div class="sub-box">
             <strong>UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
             <div class="inline-form">
@@ -230,51 +225,45 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
               <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc10">Odsouhlasit hodnocení úprav (UC-10)</button>
             </div>
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'V realizaci' && zakazka.pozorovani_dokonceno
-            ? `<button type="button" class="btn btn-primary" id="btn-dev-uc05">Společně zkompletovat požadavky (UC-05)</button>`
-            : ''
-        }
+        ${zakazka.stav === 'V realizaci' && zakazka.pozorovani_dokonceno
+      ? `<button type="button" class="btn btn-primary" id="btn-dev-uc05">Společně zkompletovat požadavky (UC-05)</button>`
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Zkompletována s možnými nedostatky'
-            ? `
+        ${zakazka.stav === 'Zkompletována s možnými nedostatky'
+      ? `
           <div class="sub-box">
             <strong>UC-06: Posouzení úplnosti a proveditelnosti</strong>
             <ul class="clean-list">
-              ${
-                poznamkyProveditelnosti.length
-                  ? poznamkyProveditelnosti
-                      .map((poznamka) => `<li><strong>${poznamka.autor_role === 'MANAZER' ? 'Manažer' : 'Vývojář'}:</strong> ${escapeHtml(poznamka.text)}</li>`)
-                      .join('')
-                  : '<li class="muted">Zatím nebyly vloženy žádné poznámky.</li>'
-              }
+              ${poznamkyProveditelnosti.length
+        ? poznamkyProveditelnosti
+          .map((poznamka) => `<li><strong>${poznamka.autor_role === 'MANAZER' ? 'Manažer' : 'Vývojář'}:</strong> ${escapeHtml(poznamka.text)}</li>`)
+          .join('')
+        : '<li class="muted">Zatím nebyly vloženy žádné poznámky.</li>'
+      }
             </ul>
             <p class="muted">Poznámky: manažer ${pocetPoznamekManazera}/5, vývojář ${pocetPoznamekVyvojare}/5.</p>
-            ${
-              !souhlasyProveditelnosti.includes('VYVOJAR')
-                ? `<div class="inline-form">
+            ${!souhlasyProveditelnosti.includes('VYVOJAR')
+        ? `<div class="inline-form">
                 <input type="text" id="dev-proveditelnost-note" placeholder="Přidat technickou poznámku..." />
                 <button type="button" class="btn btn-outline btn-sm" id="btn-dev-uc06-add-note">Přidat poznámku</button>
               </div>
               <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc06-approve">Potvrdit (UC-06)</button>`
-                : '<p class="muted">Vývojář již posouzení odsouhlasil.</p>'
-            }
-            ${
-              souhlasyProveditelnosti.includes('MANAZER')
-                ? '<p class="muted">Manažer již posouzení odsouhlasil.</p>'
-                : '<p class="muted">Čeká se na souhlas manažera.</p>'
-            }
+        : '<p class="muted">Vývojář již posouzení odsouhlasil.</p>'
+      }
+            ${souhlasyProveditelnosti.includes('MANAZER')
+        ? '<p class="muted">Manažer již posouzení odsouhlasil.</p>'
+        : '<p class="muted">Čeká se na souhlas manažera.</p>'
+      }
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Kompletní po úpravě'
-            ? `
+        ${zakazka.stav === 'Kompletní po úpravě'
+      ? `
           <div class="sub-box">
             <strong>UC-07: Společná schůzka se zákazníkem po zkompletování</strong>
             <input type="datetime-local" id="termin-dev-uc07" required />
@@ -283,23 +272,22 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
               Zaznamenat společnou schůzku
             </button>
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav === 'Ve finální verzi ladění'
-            ? `
+        ${zakazka.stav === 'Ve finální verzi ladění'
+      ? `
           <div class="sub-box">
             <strong>UC-08: Společné doladění zadání</strong>
             <textarea id="dev-specifikace" rows="3">${escapeHtml(
-              zakazka.specifikace_zadani
-            )}</textarea>
+        zakazka.specifikace_zadani
+      )}</textarea>
             <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc08" style="margin-top:0.5rem;">
               Dokončit ladění a otevřít odhady (UC-08)
             </button>
           </div>`
-            : ''
-        }
+      : ''
+    }
 
         <h4>Seznam požadavků a odhadů (REQ-F-12)</h4>
         <div class="table-responsive">
@@ -315,11 +303,10 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
               </tr>
             </thead>
             <tbody>
-              ${
-                pozadavky.length > 0
-                  ? pozadavky
-                      .map(
-                        (p) => `
+              ${pozadavky.length > 0
+      ? pozadavky
+        .map(
+          (p) => `
                   <tr>
                     <td>${escapeHtml(p.nazev)}</td>
                     <td>${p.je_funkcni ? 'Funkční' : 'Nefunkční'}</td>
@@ -328,14 +315,14 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
                     <td>${p.odhad_nakladu.toLocaleString('cs-CZ')} Kč</td>
                     <td>
                       <button type="button" class="btn-xs btn-xs-danger" data-del-poz="${escapeHtml(
-                        p.id_pozadavku
-                      )}">✕</button>
+            p.id_pozadavku
+          )}">✕</button>
                     </td>
                   </tr>`
-                      )
-                      .join('')
-                  : '<tr><td colspan="6" class="muted">Zatím nebyly přidány žádné požadavky.</td></tr>'
-              }
+        )
+        .join('')
+      : '<tr><td colspan="6" class="muted">Zatím nebyly přidány žádné požadavky.</td></tr>'
+    }
             </tbody>
           </table>
         </div>
@@ -378,48 +365,44 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
         <div class="sub-box" style="margin-top:1rem;">
           <p>
             <strong>Odhady jednotlivých požadavků (interní):</strong> ${celkemHodin} hod | ${celkemNakladu.toLocaleString(
-    'cs-CZ'
-  )} Kč
+      'cs-CZ'
+    )} Kč
           </p>
-          ${
-            zakazka.stav === 'Čeká na vypracování odhadů'
-              ? `
+          ${zakazka.stav === 'Čeká na vypracování odhadů'
+      ? `
             <strong>Odhady podle rolí</strong>
-            ${
-              navrhOdhaduExistuje
-                ? vykresliSouhrnOdhaduRoli(
-                    zakazka.odhady_roli || [],
-                    zakazka.odhad_dalsi,
-                    zakazka.odhad_poznamky
-                  )
-                : vykresliFormularOdhaduRoli(
-                    'dev-odhady',
-                    zakazka.odhady_roli,
-                    zakazka.odhad_dalsi,
-                    zakazka.odhad_poznamky
-                  )
-            }
-            ${
-              !souhlasyOdhadu.includes('VYVOJAR')
-                ? `<button type="button" class="btn btn-primary" id="dev-odhady-approve">
+            ${navrhOdhaduExistuje
+        ? vykresliSouhrnOdhaduRoli(
+          zakazka.odhady_roli || [],
+          zakazka.odhad_dalsi,
+          zakazka.odhad_poznamky
+        )
+        : vykresliFormularOdhaduRoli(
+          'dev-odhady',
+          zakazka.odhady_roli,
+          zakazka.odhad_dalsi,
+          zakazka.odhad_poznamky
+        )
+      }
+            ${!souhlasyOdhadu.includes('VYVOJAR')
+        ? `<button type="button" class="btn btn-primary" id="dev-odhady-approve">
                     Odsouhlasit odhady a odeslat ke společnému schválení (UC-09)
                   </button>`
-                : '<p class="muted">Vývojář již odhady odsouhlasil.</p>'
-            }
-            ${
-              souhlasyOdhadu.includes('MANAZER')
-                ? '<p class="muted">Manažer již odhady odsouhlasil.</p>'
-                : '<p class="muted">Čeká se na souhlas manažera.</p>'
-            }`
-              : zakazka.odhady_roli?.length
-                ? `<strong>Finální souhrn odhadů podle rolí:</strong>
+        : '<p class="muted">Vývojář již odhady odsouhlasil.</p>'
+      }
+            ${souhlasyOdhadu.includes('MANAZER')
+        ? '<p class="muted">Manažer již odhady odsouhlasil.</p>'
+        : '<p class="muted">Čeká se na souhlas manažera.</p>'
+      }`
+      : zakazka.odhady_roli?.length
+        ? `<strong>Finální souhrn odhadů podle rolí:</strong>
                   ${vykresliSouhrnOdhaduRoli(
-                    zakazka.odhady_roli,
-                    zakazka.odhad_dalsi,
-                    zakazka.odhad_poznamky
-                  )}`
-                : `<p class="muted">Odhady podle rolí zatím nejsou vyplněny.</p>`
-          }
+          zakazka.odhady_roli,
+          zakazka.odhad_dalsi,
+          zakazka.odhad_poznamky
+        )}`
+        : `<p class="muted">Odhady podle rolí zatím nejsou vyplněny.</p>`
+    }
         </div>
       </div>
     </div>
@@ -536,9 +519,9 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
         akce: 'ODHADY',
         data: formData
           ? {
-              odhad_dalsi: formData.odhad_dalsi,
-              odhad_poznamky: formData.odhad_poznamky,
-            }
+            odhad_dalsi: formData.odhad_dalsi,
+            odhad_poznamky: formData.odhad_poznamky,
+          }
           : undefined,
         odhady_roli: formData?.odhady_roli,
       },

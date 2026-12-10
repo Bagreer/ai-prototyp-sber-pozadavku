@@ -260,11 +260,10 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
         </div>
         <div>
           <strong>Větev B – Příprava na on-site pozorování:</strong>
-          ${
-            zakazka.priprava_pozorovani_dokoncena
-              ? '<span class="badge badge-success">Dokončeno ✓</span>'
-              : '<span class="badge badge-warning">Čeká na odsouhlasení pozorovacím týmem</span>'
-          }
+          ${zakazka.priprava_pozorovani_dokoncena
+      ? '<span class="badge badge-success">Dokončeno ✓</span>'
+      : '<span class="badge badge-warning">Čeká na odsouhlasení pozorovacím týmem</span>'
+    }
         </div>
       </div>
 
@@ -285,21 +284,21 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
             return `
           <div class="sub-box">
             <div><strong>${escapeHtml(s.nazev)}</strong> (${formatujDatumCas(s.termin)}) – ${escapeHtml(
-            s.popis
-          )}</div>
+              s.popis
+            )}</div>
             <div class="inline-form">
               <input type="datetime-local" id="termin-${escapeHtml(s.id_schuzky)}" value="${escapeHtml(
-                s.termin.slice(0,16)
-              )}" />
+              s.termin.slice(0, 16)
+            )}" />
               <button type="button" class="btn btn-xs" data-zmenit-termin-schuzky="${escapeHtml(
-                s.id_schuzky
-              )}">Změnit datum a čas</button>
+              s.id_schuzky
+            )}">Změnit datum a čas</button>
               <input type="text" id="zapis-${escapeHtml(
-            s.id_schuzky
-          )}" placeholder="Zápis z průběhu schůzky (povinné)..." />
+              s.id_schuzky
+            )}" placeholder="Zápis z průběhu schůzky (povinné)..." />
               <button type="button" class="btn btn-sm btn-primary" data-provest-schuzku="${escapeHtml(
-            s.id_schuzky
-          )}" ${lzeProvest ? '' : 'disabled'}>
+              s.id_schuzky
+            )}" ${lzeProvest ? '' : 'disabled'}>
                 Zaznamenat provedení schůzky
               </button>
             </div>
@@ -486,53 +485,48 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
       : ''
     }
 
-        ${
-          zakazka.stav === 'Čeká na vypracování odhadů'
-            ? `
+        ${zakazka.stav === 'Čeká na vypracování odhadů'
+      ? `
           <div class="sub-box">
             <p>Odhady podle rolí musí odsouhlasit manažer i vývojář (UC-09).</p>
-            ${
-              navrhOdhaduExistuje
-                ? vykresliSouhrnOdhaduRoli(
-                    zakazka.odhady_roli || [],
-                    zakazka.odhad_dalsi,
-                    zakazka.odhad_poznamky
-                  )
-                : vykresliFormularOdhaduRoli(
-                    'man-odhady',
-                    zakazka.odhady_roli,
-                    zakazka.odhad_dalsi,
-                    zakazka.odhad_poznamky
-                  )
-            }
-            ${
-              !souhlasyOdhadu.includes('MANAZER')
-                ? `<button type="button" class="btn btn-primary btn-sm" id="man-odhady-approve">
+            ${navrhOdhaduExistuje
+        ? vykresliSouhrnOdhaduRoli(
+          zakazka.odhady_roli || [],
+          zakazka.odhad_dalsi,
+          zakazka.odhad_poznamky
+        )
+        : vykresliFormularOdhaduRoli(
+          'man-odhady',
+          zakazka.odhady_roli,
+          zakazka.odhad_dalsi,
+          zakazka.odhad_poznamky
+        )
+      }
+            ${!souhlasyOdhadu.includes('MANAZER')
+        ? `<button type="button" class="btn btn-primary btn-sm" id="man-odhady-approve">
                     Odsouhlasit odhady manažerem
                   </button>`
-                : '<p class="muted">Manažer již odhady odsouhlasil.</p>'
-            }
-            ${
-              souhlasyOdhadu.includes('VYVOJAR')
-                ? '<p class="muted">Vývojář již odhady odsouhlasil.</p>'
-                : '<p class="muted">Čeká se na souhlas vývojáře.</p>'
-            }
+        : '<p class="muted">Manažer již odhady odsouhlasil.</p>'
+      }
+            ${souhlasyOdhadu.includes('VYVOJAR')
+        ? '<p class="muted">Vývojář již odhady odsouhlasil.</p>'
+        : '<p class="muted">Čeká se na souhlas vývojáře.</p>'
+      }
           </div>`
-            : ''
-        }
+      : ''
+    }
 
-        ${
-          zakazka.stav !== 'Čeká na vypracování odhadů' && zakazka.odhady_roli?.length
-            ? `<div class="sub-box">
+        ${zakazka.stav !== 'Čeká na vypracování odhadů' && zakazka.odhady_roli?.length
+      ? `<div class="sub-box">
                 <strong>Finální souhrn odhadů:</strong>
                 ${vykresliSouhrnOdhaduRoli(
-                  zakazka.odhady_roli,
-                  zakazka.odhad_dalsi,
-                  zakazka.odhad_poznamky
-                )}
+        zakazka.odhady_roli,
+        zakazka.odhad_dalsi,
+        zakazka.odhad_poznamky
+      )}
               </div>`
-            : ''
-        }
+      : ''
+    }
 
         ${zakazka.stav === 'Čeká na odeslání'
       ? `<button type="button" class="btn btn-primary" id="btn-odeslat-zadani">
@@ -798,9 +792,9 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
         akce: 'ODHADY',
         data: formData
           ? {
-              odhad_dalsi: formData.odhad_dalsi,
-              odhad_poznamky: formData.odhad_poznamky,
-            }
+            odhad_dalsi: formData.odhad_dalsi,
+            odhad_poznamky: formData.odhad_poznamky,
+          }
           : undefined,
         odhady_roli: formData?.odhady_roli,
       },

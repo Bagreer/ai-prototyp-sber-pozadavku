@@ -17,13 +17,12 @@ export function vykresliPrihlaseniView(
         </div>
         <h3>${escapeHtml(u.jmeno)}</h3>
         <p class="muted">
-          ${
-            u.role === 'MANAZER'
-              ? 'Plný přístup ke všem zakázkám, zakládání z mandátu, schůzky, komunikace se zákazníkem.'
-              : u.role === 'VYVOJAR'
-              ? 'Společná schůzka se zákazníkem po zkompletování (UC-07), společné ladění zadání s manažerem a tvorba časových odhadů.'
-              : 'Evidence zjištění z on-site pozorování u zákazníka a hlášení průběhu manažerovi.'
-          }
+          ${u.role === 'MANAZER'
+          ? 'Plný přístup ke všem zakázkám, zakládání z mandátu, schůzky, komunikace se zákazníkem.'
+          : u.role === 'VYVOJAR'
+            ? 'Společná schůzka se zákazníkem po zkompletování (UC-07), společné ladění zadání s manažerem a tvorba časových odhadů.'
+            : 'Evidence zjištění z on-site pozorování u zákazníka a hlášení průběhu manažerovi.'
+        }
         </p>
         <button
           type="button"
@@ -74,13 +73,12 @@ export function vykresliPrihlaseniView(
         </p>
       </div>
 
-      ${
-        zprava
-          ? `<div class="alert ${zprava.typ === 'error' ? 'alert-error' : 'alert-success'}">${escapeHtml(
-              zprava.text
-            )}</div>`
-          : ''
-      }
+      ${zprava
+      ? `<div class="alert ${zprava.typ === 'error' ? 'alert-error' : 'alert-success'}">${escapeHtml(
+        zprava.text
+      )}</div>`
+      : ''
+    }
 
       <h2>Interní role společnosti</h2>
       <div class="login-grid">

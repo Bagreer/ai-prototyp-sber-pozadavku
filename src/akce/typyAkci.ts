@@ -13,17 +13,17 @@ export type AppAkce =
   | { type: 'PRIDAT_POZNAMKU_PROVEDTELNOSTI'; payload: { id_zakazky: string; text: string } }
   | { type: 'SCHVALIT_AKCI'; payload: { id_zakazky: string; akce: 'ODHADY' | 'PROVEDTELNOST' | 'LADENI_ZADANI' | 'PREDELANI_ZADANI' | 'SPOLECNA_SCHUZKA' | 'ZKOMPLETOVANI'; data?: Record<string, string>; odhady_roli?: OdhadRole[] } }
   | {
-      type: 'UPRAVIT_POZADAVEK';
-      payload: {
-        id_zakazky: string;
-        id_pozadavku: string;
-        nazev: string;
-        priorita: 'M' | 'S' | 'C';
-        je_funkcni: boolean;
-        odhad_casu: number;
-        odhad_nakladu: number;
-      };
-    }
+    type: 'UPRAVIT_POZADAVEK';
+    payload: {
+      id_zakazky: string;
+      id_pozadavku: string;
+      nazev: string;
+      priorita: 'M' | 'S' | 'C';
+      je_funkcni: boolean;
+      odhad_casu: number;
+      odhad_nakladu: number;
+    };
+  }
   | {
     type: 'VYTVORIT_ZAKAZKU';
     payload: {
@@ -114,14 +114,14 @@ export type AppAkce =
     payload: { id_zakazky: string; id_pozadavku: string };
   }
   | {
-      type: 'DOKONCIT_ODHADY';
-      payload: {
-        id_zakazky: string;
-        odhady_roli: OdhadRole[];
-        odhad_dalsi?: string;
-        odhad_poznamky?: string;
-      };
-    }
+    type: 'DOKONCIT_ODHADY';
+    payload: {
+      id_zakazky: string;
+      odhady_roli: OdhadRole[];
+      odhad_dalsi?: string;
+      odhad_poznamky?: string;
+    };
+  }
   | {
     type: 'ODESLAT_ZADANI_ZAKAZNIKOVI';
     payload: { id_zakazky: string };

@@ -113,14 +113,14 @@ export function vykresliLayout(params: {
         <div class="brand">
           <strong>Analýza &amp; sběr požadavků</strong>
           <span class="brand-sub">${escapeHtml(
-            relace.role === 'MANAZER'
-              ? 'Manažer projektu'
-              : relace.role === 'VYVOJAR'
-              ? 'Vývojář'
-              : relace.role === 'POZOROVATEL'
-              ? 'Pozorovací tým'
-              : 'Zákazník'
-          )}</span>
+    relace.role === 'MANAZER'
+      ? 'Manažer projektu'
+      : relace.role === 'VYVOJAR'
+        ? 'Vývojář'
+        : relace.role === 'POZOROVATEL'
+          ? 'Pozorovací tým'
+          : 'Zákazník'
+  )}</span>
         </div>
         <nav class="main-nav">${navHtml}</nav>
       </div>

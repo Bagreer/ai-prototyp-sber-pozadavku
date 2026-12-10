@@ -10,6 +10,7 @@
 ## 2026-12-11
 
 - Doplněny popisky všech parametrů požadavku ve formuláři vývojáře, opraven duplicitní výběr funkčnosti a upřesněno, že náklady začínají na 0 Kč bez horního limitu.
+- Přiřazený vývojář může přidávat a upravovat požadavky včetně jejich časových a nákladových odhadů až do prvního odeslání finálního zadání zákazníkovi; po odeslání jsou požadavky uzamčeny.
 
 ## 2026-12-10
 

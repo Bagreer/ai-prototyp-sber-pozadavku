@@ -797,14 +797,14 @@ export const zakazkyApi = {
       zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
       dbs.ulozZakazku(zakazka);
     } else {
-      // Maximálně 2 kola úprav. Druhé odmítnutí zakázku ukončí.
+      // Po dvou kolech úprav zákazník může odmítnout ještě jednou; třetí odmítnutí zakázku ukončí.
       zakazka.pocet_kol_uprav += 1;
       const novaPripominka = pripominky?.trim() || 'Zákazník požaduje doplnění zadání.';
       zakazka.zjistene_problemy = novaPripominka;
       zakazka.pripominky_zadani = [...(zakazka.pripominky_zadani || []), novaPripominka];
       zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
 
-      if (zakazka.pocet_kol_uprav >= 2) {
+      if (zakazka.pocet_kol_uprav >= 3) {
         stavovyAutomat.overPrechod(zakazka.stav, 'Ukončená (nesplněno)');
         zakazka.stav = 'Ukončená (nesplněno)';
         dbs.ulozZakazku(zakazka);
@@ -816,7 +816,7 @@ export const zakazkyApi = {
             zakaznik.id_zakaznika,
             zakaznik.email,
             `Ukončení sběru požadavků – nesplnění limitu úprav (${idZakazky})`,
-            `Dobrý den, zadání zakázky "${zakazka.nazev}" nebylo schváleno ani po vyčerpání maximálního limitu 2 kol úprav. Sběr požadavků byl ukončen jako nesplněný (REQ-F-18 / REQ-F-24).`,
+            `Dobrý den, zadání zakázky "${zakazka.nazev}" nebylo schváleno ani po vyčerpání maximálního limitu 2 kol úprav. Po třetím odmítnutí byl sběr požadavků ukončen jako nesplněný (REQ-F-18 / REQ-F-24).`,
             'UKONCENI',
             true
           );

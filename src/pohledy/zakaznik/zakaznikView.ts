@@ -103,7 +103,7 @@ export function vykresliZakaznikPrehled(prehled: PrehledProRoliDto): string {
               <th>ID</th>
               <th>Název zakázky</th>
               <th>Stav zpracování</th>
-              <th>Kola úprav</th>
+              <th>Odmítnutí zadání</th>
               <th>Odhad pracnosti</th>
               <th>Akce</th>
             </tr>
@@ -116,7 +116,7 @@ export function vykresliZakaznikPrehled(prehled: PrehledProRoliDto): string {
                 <td><strong>${escapeHtml(z.id_zakazky)}</strong></td>
                 <td>${escapeHtml(z.nazev)}</td>
                 <td>${ziskejStitekStavu(z.stav)}</td>
-                <td>${z.pocet_kol_uprav} / 2</td>
+                <td>${z.pocet_kol_uprav} / 3</td>
                 <td>${z.casovy_odhad_hodiny > 0 ? `${z.casovy_odhad_hodiny} hod` : 'Zpracovává se'}</td>
                 <td>
                   <button type="button" class="btn btn-primary btn-sm" data-open-zakazka="${escapeHtml(
@@ -192,7 +192,7 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
           zakazka.casovy_odhad_hodiny > 0 ? `${zakazka.casovy_odhad_hodiny} hod` : 'Zatím nestanoven'
         } |
         <strong>Odhad zdrojů:</strong> ${escapeHtml(zakazka.odhad_zdroju || 'Zatím nestanoven')} |
-        <strong>Kola úprav:</strong> ${zakazka.pocet_kol_uprav} / 2
+        <strong>Odmítnutí zadání:</strong> ${zakazka.pocet_kol_uprav} / 3
       </p>
 
       <h4>Specifikované požadavky (${pozadavky.length})</h4>

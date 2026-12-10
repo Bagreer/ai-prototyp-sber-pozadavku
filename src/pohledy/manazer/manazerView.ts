@@ -36,7 +36,7 @@ export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
           <td>${escapeHtml(z.nazev)}</td>
           <td>${escapeHtml(klient?.nazev_spolecnosti || z.id_zakaznika)}</td>
           <td>${ziskejStitekStavu(z.stav)}</td>
-          <td>${z.pocet_kol_uprav} / 2</td>
+          <td>${z.pocet_kol_uprav} / 3 odmítnutí</td>
           <td>${formatujDatumCas(z.termin_pozorovani)}</td>
           <td>
             <button type="button" class="btn btn-primary btn-sm" data-open-zakazka="${escapeHtml(
@@ -87,7 +87,7 @@ export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
               <th>Název projektu</th>
               <th>Zákazník</th>
               <th>Aktuální stav</th>
-              <th>Kola úprav</th>
+              <th>Odmítnutí zadání</th>
               <th>Termín pozorování</th>
               <th>Akce</th>
             </tr>
@@ -316,7 +316,7 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
       <h3>3. Společná práce s vývojářem a komunikace se zákazníkem (UC-05 až UC-10)</h3>
       <p class="muted">
         Odpovědný vývojář: <strong>${escapeHtml(vyvojar?.jmeno || 'Nepřiřazen')}</strong> |
-        Počet kol úprav: <strong>${zakazka.pocet_kol_uprav} / 2</strong> |
+        Počet odmítnutí zadání: <strong>${zakazka.pocet_kol_uprav} / 3</strong> |
         Odhad pracnosti: <strong>${zakazka.casovy_odhad_hodiny} hod</strong>
       </p>
 

@@ -12,6 +12,7 @@ import { vykresliSouhrnOdhaduRoli } from '../sdilene/odhadyRoliView';
 
 function vykresliKartuEmailu(email: SimulovanyEmail): string {
   let akceHtml = '';
+  const jeUpominka = email.typ === 'UPOMINKA';
 
   if (!email.vyrizeno && email.typ === 'PRODLOUZENI_POZOROVANI') {
     akceHtml = `
@@ -49,8 +50,8 @@ function vykresliKartuEmailu(email: SimulovanyEmail): string {
         </button>
         <div class="inline-form" style="margin-top:0.75rem;">
           <input type="text" id="pripominky-${escapeHtml(
-            email.id_emailu
-          )}" placeholder="Připomínky k doplnění zadání..." />
+      email.id_emailu
+    )}" placeholder="Připomínky k doplnění zadání..." />
           <button
             type="button"
             class="btn btn-warning btn-sm"
@@ -64,9 +65,10 @@ function vykresliKartuEmailu(email: SimulovanyEmail): string {
   }
 
   return `
-    <div class="email-card ${!email.vyrizeno ? 'email-unread' : ''}">
+    <div class="email-card ${!email.vyrizeno ? 'email-unread' : ''}${jeUpominka ? ' email-reminder' : ''}">
       <div class="email-header">
         <div>
+          ${jeUpominka ? '<span class="reminder-exclamation" aria-label="Upomínka">!</span>' : ''}
           ${!email.vyrizeno ? '<span class="badge badge-warning">VYŽADUJE REAKCI</span>' : ''}
           <strong>${escapeHtml(email.predmet)}</strong>
         </div>
@@ -77,6 +79,12 @@ function vykresliKartuEmailu(email: SimulovanyEmail): string {
       </div>
       <pre class="email-body">${escapeHtml(email.obsah)}</pre>
       ${akceHtml}
+      ${jeUpominka
+      ? `<div class="email-upominka" style="margin-top:0.5rem; color:red; font-weight:bold;">
+              ! Pozor, jedná se o upomínku k zakázce ${escapeHtml(email.id_zakazky)}.
+            </div>`
+      : ''
+    }
     </div>
   `;
 }
@@ -112,8 +120,8 @@ export function vykresliZakaznikPrehled(prehled: PrehledProRoliDto): string {
           </thead>
           <tbody>
             ${zakazky
-              .map(
-                (z) => `
+      .map(
+        (z) => `
               <tr>
                 <td><strong>${escapeHtml(z.id_zakazky)}</strong></td>
                 <td>${escapeHtml(z.nazev)}</td>
@@ -122,14 +130,14 @@ export function vykresliZakaznikPrehled(prehled: PrehledProRoliDto): string {
                 <td>${z.casovy_odhad_hodiny > 0 ? `${z.casovy_odhad_hodiny} hod` : 'Zpracovává se'}</td>
                 <td>
                   <button type="button" class="btn btn-primary btn-sm" data-open-zakazka="${escapeHtml(
-                    z.id_zakazky
-                  )}">
+          z.id_zakazky
+        )}">
                     Detail zakázky
                   </button>
                 </td>
               </tr>`
-              )
-              .join('')}
+      )
+      .join('')}
           </tbody>
         </table>
       </div>
@@ -137,11 +145,10 @@ export function vykresliZakaznikPrehled(prehled: PrehledProRoliDto): string {
 
     <div class="card">
       <h3>Doručené e-maily ze systému (${emaily.length})</h3>
-      ${
-        emaily.length > 0
-          ? emaily.map((e) => vykresliKartuEmailu(e)).join('')
-          : '<p class="muted">Zatím nebyly doručeny žádné e-maily.</p>'
-      }
+      ${emaily.length > 0
+      ? emaily.map((e) => vykresliKartuEmailu(e)).join('')
+      : '<p class="muted">Zatím nebyly doručeny žádné e-maily.</p>'
+    }
     </div>
   `;
 }
@@ -151,22 +158,20 @@ export function vykresliEmailyView(prehled: PrehledProRoliDto, jeZakaznik: boole
   return `
     <div class="page-header">
       <div>
-        <h1>${
-          jeZakaznik
-            ? 'Simulovaná e-mailová schránka zákazníka'
-            : 'Historie odeslaných systémových e-mailů'
-        }</h1>
+        <h1>${jeZakaznik
+      ? 'Simulovaná e-mailová schránka zákazníka'
+      : 'Historie odeslaných systémových e-mailů'
+    }</h1>
         <p class="muted">Jednosměrné rozhraní pro automatické doručování zadání, upomínek a notifikací.</p>
       </div>
       <button type="button" class="btn btn-outline btn-sm" data-nav="/prehled">← Zpět na přehled</button>
     </div>
 
     <div class="card">
-      ${
-        emaily.length > 0
-          ? emaily.map((e) => vykresliKartuEmailu(e)).join('')
-          : '<p class="muted">Žádné e-maily k zobrazení.</p>'
-      }
+      ${emaily.length > 0
+      ? emaily.map((e) => vykresliKartuEmailu(e)).join('')
+      : '<p class="muted">Žádné e-maily k zobrazení.</p>'
+    }
     </div>
   `;
 }
@@ -192,27 +197,24 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
       <h3>Souhrn zadání pro zákazníka</h3>
       <p><strong>Specifikace zadání:</strong><br/>${escapeHtml(zakazka.specifikace_zadani)}</p>
       <p>
-        <strong>${odhadyRoli.length ? 'Celkový časový odhad podle rolí:' : 'Celkový časový odhad:'}</strong> ${
-          zakazka.casovy_odhad_hodiny > 0 ? `${zakazka.casovy_odhad_hodiny} hod` : 'Zatím nestanoven'
-        } |
-        <strong>Odhad nákladů podle rolí:</strong> ${
-          odhadyRoli.length
-            ? `${souhrnOdhaduRoli.naklady_kc.toLocaleString('cs-CZ')} Kč`
-            : 'Zatím nestanoven'
-        } |
+        <strong>${odhadyRoli.length ? 'Celkový časový odhad podle rolí:' : 'Celkový časový odhad:'}</strong> ${zakazka.casovy_odhad_hodiny > 0 ? `${zakazka.casovy_odhad_hodiny} hod` : 'Zatím nestanoven'
+    } |
+        <strong>Odhad nákladů podle rolí:</strong> ${odhadyRoli.length
+      ? `${souhrnOdhaduRoli.naklady_kc.toLocaleString('cs-CZ')} Kč`
+      : 'Zatím nestanoven'
+    } |
         <strong>Odmítnutí zadání:</strong> ${zakazka.pocet_kol_uprav} / 3
       </p>
-      ${
-        odhadyRoli.length
-          ? vykresliSouhrnOdhaduRoli(
-              odhadyRoli,
-              zakazka.odhad_dalsi,
-              zakazka.odhad_poznamky
-            )
-          : `<p><strong>Odhad zdrojů:</strong> ${escapeHtml(
-              zakazka.odhad_zdroju || 'Zatím nestanoven'
-            )}</p>`
-      }
+      ${odhadyRoli.length
+      ? vykresliSouhrnOdhaduRoli(
+        odhadyRoli,
+        zakazka.odhad_dalsi,
+        zakazka.odhad_poznamky
+      )
+      : `<p><strong>Odhad zdrojů:</strong> ${escapeHtml(
+        zakazka.odhad_zdroju || 'Zatím nestanoven'
+      )}</p>`
+    }
 
       <h4>Specifikované požadavky (${pozadavky.length})</h4>
       <div class="table-responsive">
@@ -226,21 +228,20 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
             </tr>
           </thead>
           <tbody>
-            ${
-              pozadavky.length > 0
-                ? pozadavky
-                    .map(
-                      (p) => `
+            ${pozadavky.length > 0
+      ? pozadavky
+        .map(
+          (p) => `
                 <tr>
                   <td>${escapeHtml(p.nazev)}</td>
                   <td>${p.je_funkcni ? 'Funkční' : 'Nefunkční'}</td>
                   <td>${p.priorita}</td>
                   <td>${p.odhad_casu} hod</td>
                 </tr>`
-                    )
-                    .join('')
-                : '<tr><td colspan="4" class="muted">Požadavky jsou právě zpracovávány.</td></tr>'
-            }
+        )
+        .join('')
+      : '<tr><td colspan="4" class="muted">Požadavky jsou právě zpracovávány.</td></tr>'
+    }
           </tbody>
         </table>
       </div>
@@ -251,9 +252,8 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
       ${emaily.map((e) => vykresliKartuEmailu(e)).join('')}
     </div>
 
-    ${
-      !ukoncena
-        ? `
+    ${!ukoncena
+      ? `
       <div class="card card-danger">
         <h3>Zrušení sběru požadavků (REQ-F-17)</h3>
         <p class="muted">Máte právo kdykoliv během rozpracování zrušit sběr požadavků. Systém Vám automaticky předá dosavadní výsledky e-mailem.</p>
@@ -264,7 +264,7 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
           </button>
         </div>
       </div>`
-        : ''
+      : ''
     }
   `;
 }

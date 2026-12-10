@@ -33,3 +33,9 @@
 - Schůzka „Společná konzultační schůzka se zákazníkem (UC-07)“ nyní vyžaduje zadání data a času, který se zobrazí ve zápisech i provedených schůzkách.
 - Pozorovacímu týmu je v detailu zakázky umožněno nastavit nebo upravit plánovaný termín on-site pozorování; změna je dostupná pouze ve stavu „V realizaci“ a před dokončením pozorování, API navíc kontroluje přiřazení člena týmu k zakázce.
 - Upozornění manažera z pozorovacího týmu se nyní propisují jak do přehledu, tak přímo do sekce „2. On-site pozorování a prodloužení“ detailu dané zakázky.
+
+- Přidáno červené vykřičníkové zvýraznění úkolu UC-10 pro manažera u vrácené zakázky.
+- Upomínkové e-maily zákazníkovi jsou v inboxu vizuálně zvýrazněny velkým červeným vykřičníkem.
+
+- Opraven překlep názvu vlastnosti dokončení pozorování v pohledu manažera, který bránil sestavení projektu.
+- Udržena kompatibilita názvu vlastnosti dokončení pozorování v pohledu manažera, aby build i UC-05 fungovaly bez sestavovací chyby.

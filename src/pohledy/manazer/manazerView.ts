@@ -428,26 +428,27 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
     }
 
       ${vykresliHistoriiPoznamekUprav(
-        zakazka.pripominky_zadani || [],
-        zakazka.historie_poznamek_uprav || []
-      )}
+      zakazka.pripominky_zadani || [],
+      zakazka.historie_poznamek_uprav || []
+    )}
 
       <div class="workflow-actions">
         ${zakazka.stav === 'V realizaci' && zakazka.pocet_kol_uprav > 0
       ? `
-          <div class="sub-box">
+          <div class="sub-box action-required">
+            <span class="action-exclamation" aria-label="Vyžaduje akci">!</span>
             <strong>Krok UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
             ${vykresliFormularPoznamekUprav(
-              'manazer',
-              'btn-uc10',
-              'Odsouhlasit hodnocení úprav (UC-10)',
-              'Zhodnocení dopadu připomínek zákazníka...'
-            )}
+        'manazer',
+        'btn-uc10',
+        'Odsouhlasit hodnocení úprav (UC-10)',
+        'Zhodnocení dopadu připomínek zákazníka...'
+      )}
           </div>`
       : ''
     }
 
-        ${zakazka.stav === 'V realizaci' && zakazka.pozorovani_dokonceno
+        ${zakazka.stav === 'V realizaci' && zakazka.pozorovani_dokoncena
       ? `<button type="button" class="btn btn-primary" id="btn-uc05">
                 Společně zkompletovat požadavky (UC-05)
               </button>`

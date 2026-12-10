@@ -30,6 +30,7 @@ export interface Zakazka {
   schuzka_oddeleni_dokoncena: boolean;
   priprava_pozorovani_dokoncena: boolean;
   pozorovani_dokonceno: boolean;
+  pozorovani_dokoncena?: boolean;
   // Příznaky jednorázových časových notifikací
   upozorneni_3dny_odeslano: boolean;
   upominka_24h_odeslana: boolean;

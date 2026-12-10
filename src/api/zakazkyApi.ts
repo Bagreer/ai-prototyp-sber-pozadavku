@@ -218,6 +218,7 @@ export const zakazkyApi = {
       schuzka_oddeleni_dokoncena: false,
       priprava_pozorovani_dokoncena: false,
       pozorovani_dokonceno: false,
+      pozorovani_dokoncena: false,
       upozorneni_3dny_odeslano: false,
       upominka_24h_odeslana: false,
     };
@@ -561,6 +562,7 @@ export const zakazkyApi = {
     }
 
     zakazka.pozorovani_dokonceno = true;
+    zakazka.pozorovani_dokoncena = true;
     dbs.ulozZakazku(zakazka);
 
     // REQ-F-19: Informování zákazníka o dokončení pozorování

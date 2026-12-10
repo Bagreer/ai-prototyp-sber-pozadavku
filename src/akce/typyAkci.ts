@@ -7,6 +7,22 @@ export type AppAkce =
     }
   | { type: 'ODHLASIT' }
   | { type: 'NAVIGOVAT'; payload: { cesta: string } }
+  | { type: 'VYTVORIT_ZAKAZNIKA'; payload: { nazev_spolecnosti: string; kontaktni_osoba: string; email: string } }
+  | { type: 'ZMEDIT_DATUM_SCHUZKY'; payload: { id_zakazky: string; id_schuzky: string; termin: string } }
+  | { type: 'ZMENIT_TERMIN_POZOROVANI'; payload: { id_zakazky: string; novy_termin: string } }
+  | { type: 'SCHVALIT_AKCI'; payload: { id_zakazky: string; akce: 'ODHADY' | 'PROVEDTELNOST' | 'LADENI_ZADANI' | 'PREDELANI_ZADANI' | 'SPOLECNA_SCHUZKA' | 'ZKOMPLETOVANI'; data?: Record<string, string> } }
+  | {
+      type: 'UPRAVIT_POZADAVEK';
+      payload: {
+        id_zakazky: string;
+        id_pozadavku: string;
+        nazev: string;
+        priorita: 'M' | 'S' | 'C';
+        je_funkcni: boolean;
+        odhad_casu: number;
+        odhad_nakladu: number;
+      };
+    }
   | {
       type: 'VYTVORIT_ZAKAZKU';
       payload: {
@@ -98,7 +114,13 @@ export type AppAkce =
     }
   | {
       type: 'DOKONCIT_ODHADY';
-      payload: { id_zakazky: string; odhad_zdroju: string };
+      payload: {
+        id_zakazky: string;
+        odhad_zdroju: string;
+        odhad_tymovy?: string;
+        odhad_dalsi?: string;
+        odhad_poznamky?: string;
+      };
     }
   | {
       type: 'ODESLAT_ZADANI_ZAKAZNIKOVI';

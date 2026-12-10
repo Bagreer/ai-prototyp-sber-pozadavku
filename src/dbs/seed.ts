@@ -20,8 +20,18 @@ export function vytvorVychoziData(): DatabaseSchema {
         role: 'VYVOJAR',
       },
       {
+        id_uzivatele: 'u-vyvojar-2',
+        jmeno: 'Ing. Eva Novotná',
+        role: 'VYVOJAR',
+      },
+      {
         id_uzivatele: 'u-pozorovatel-1',
         jmeno: 'Bc. Lukáš Dvořák',
+        role: 'POZOROVATEL',
+      },
+      {
+        id_uzivatele: 'u-pozorovatel-2',
+        jmeno: 'Mgr. Jana Šimková',
         role: 'POZOROVATEL',
       },
     ],

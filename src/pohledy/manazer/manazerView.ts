@@ -131,6 +131,27 @@ export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
         </div>
       </form>
     </div>
+
+    <div class="card">
+      <h2>Správa odběratelů / zákazníků</h2>
+      <form id="form-novy-zakaznik" class="form-grid">
+        <div class="form-group">
+          <label for="nz-spolecnost">Název společnosti *</label>
+          <input id="nz-spolecnost" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="nz-osoba">Kontaktní osoba *</label>
+          <input id="nz-osoba" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="nz-email">E-mail *</label>
+          <input id="nz-email" type="email" required />
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-secondary">+ Přidat odběratele</button>
+        </div>
+      </form>
+    </div>
   `;
 }
 
@@ -171,8 +192,7 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
           ${
             zakazka.priprava_pozorovani_dokoncena
               ? '<span class="badge badge-success">Dokončeno ✓</span>'
-              : `<span class="badge badge-warning">Nedokončeno</span>
-                 <button type="button" class="btn btn-sm btn-primary" id="btn-dokoncit-pripravu">Označit přípravu za hotovou</button>`
+              : '<span class="badge badge-warning">Čeká na odsouhlasení pozorovacím týmem</span>'
           }
         </div>
       </div>
@@ -189,6 +209,12 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
               s.popis
             )}</div>
             <div class="inline-form">
+              <input type="datetime-local" id="termin-${escapeHtml(s.id_schuzky)}" value="${escapeHtml(
+                s.termin.slice(0,16)
+              )}" />
+              <button type="button" class="btn btn-xs" data-zmenit-termin-schuzky="${escapeHtml(
+                s.id_schuzky
+              )}">Změnit datum a čas</button>
               <input type="text" id="zapis-${escapeHtml(
                 s.id_schuzky
               )}" placeholder="Zápis z průběhu schůzky (povinné)..." />
@@ -367,9 +393,16 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
 
         ${
           zakazka.stav === 'Čeká na vypracování odhadů'
-            ? `<div class="alert alert-success">Čeká se na vývojáře (${escapeHtml(
-                vyvojar?.jmeno || ''
-              )}), až v své záložce vypracuje časové odhady a odhad zdrojů (UC-09).</div>`
+            ? `
+          <div class="sub-box">
+            <p>Vývojář vypracovává časové odhady a odhad zdrojů (UC-09). Odhady musí odsouhlasit manažer i vývojář.</p>
+            <input type="text" id="man-odhad-zdroje" value="${escapeHtml(
+              zakazka.odhad_zdroju
+            )}" placeholder="Odhad potřebných zdrojů..." />
+            <button type="button" class="btn btn-primary btn-sm" id="btn-man-odsouhlasit-odhady">
+              Odsouhlasit odhady manažerem
+            </button>
+          </div>`
             : ''
         }
 
@@ -484,14 +517,34 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
         popis_mandatu,
       },
     });
+
+    root.querySelector<HTMLFormElement>('#form-novy-zakaznik')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      dispatcher.dispatch({
+        type: 'VYTVORIT_ZAKAZNIKA',
+        payload: {
+          nazev_spolecnosti: root.querySelector<HTMLInputElement>('#nz-spolecnost')?.value || '',
+          kontaktni_osoba: root.querySelector<HTMLInputElement>('#nz-osoba')?.value || '',
+          email: root.querySelector<HTMLInputElement>('#nz-email')?.value || '',
+        },
+      });
+    });
   });
 
   if (!idZakazky) return;
 
-  root.querySelector<HTMLButtonElement>('#btn-dokoncit-pripravu')?.addEventListener('click', () => {
-    dispatcher.dispatch({
-      type: 'DOKONCIT_PRIPRAVU_POZOROVANI',
-      payload: { id_zakazky: idZakazky },
+  root.querySelectorAll<HTMLButtonElement>('[data-zmenit-termin-schuzky]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idSchuzky = btn.dataset.zmenitTerminSchuzky!;
+      const termin = root.querySelector<HTMLInputElement>(`#termin-${idSchuzky}`)?.value || '';
+      dispatcher.dispatch({
+        type: 'ZMEDIT_DATUM_SCHUZKY',
+        payload: {
+          id_zakazky: idZakazky,
+          id_schuzky: idSchuzky,
+          termin: new Date(termin).toISOString(),
+        },
+      });
     });
   });
 
@@ -545,15 +598,15 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
   root.querySelector<HTMLButtonElement>('#btn-uc10')?.addEventListener('click', () => {
     const hodnoceni = root.querySelector<HTMLInputElement>('#inp-hodnoceni-uprav')?.value || '';
     dispatcher.dispatch({
-      type: 'ZHODNOTIT_DODATECNE_UPRAVY',
-      payload: { id_zakazky: idZakazky, hodnoceni },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'PREDELANI_ZADANI', data: { hodnoceni } },
     });
   });
 
   root.querySelector<HTMLButtonElement>('#btn-uc05')?.addEventListener('click', () => {
     dispatcher.dispatch({
-      type: 'ZKOMPLETUJ_POZADAVKY',
-      payload: { id_zakazky: idZakazky },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'ZKOMPLETOVANI' },
     });
   });
 
@@ -561,16 +614,16 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
     const zjistene_problemy =
       root.querySelector<HTMLInputElement>('#inp-problemy')?.value || '';
     dispatcher.dispatch({
-      type: 'POSOUDIT_UPLNOST',
-      payload: { id_zakazky: idZakazky, zjistene_problemy },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'PROVEDTELNOST', data: { zjistene_problemy } },
     });
   });
 
   root.querySelector<HTMLButtonElement>('#btn-uc07')?.addEventListener('click', () => {
     const zapis = root.querySelector<HTMLInputElement>('#inp-zapis-uc07')?.value || '';
     dispatcher.dispatch({
-      type: 'PROVEST_SPOLECNOU_SCHUZKU',
-      payload: { id_zakazky: idZakazky, zapis },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'SPOLECNA_SCHUZKA', data: { zapis } },
     });
   });
 
@@ -578,8 +631,17 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
     const specifikace_zadani =
       root.querySelector<HTMLTextAreaElement>('#inp-specifikace')?.value || '';
     dispatcher.dispatch({
-      type: 'DOLADIT_ZADANI',
-      payload: { id_zakazky: idZakazky, specifikace_zadani },
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'LADENI_ZADANI', data: { specifikace_zadani } },
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>('#btn-man-odsouhlasit-odhady')?.addEventListener('click', () => {
+    const odhad_zdroju =
+      root.querySelector<HTMLInputElement>('#man-odhad-zdroje')?.value || '';
+    dispatcher.dispatch({
+      type: 'SCHVALIT_AKCI',
+      payload: { id_zakazky: idZakazky, akce: 'ODHADY', data: { odhad_zdroju } },
     });
   });
 

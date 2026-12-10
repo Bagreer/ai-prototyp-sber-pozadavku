@@ -39,10 +39,20 @@ function vykresliAplikaci(stav: StavAplikace): void {
 
   // Pokud není uživatel v této záložce přihlášen, zobrazí se přihlášení pro danou záložku
   if (!relace) {
+    document.title = 'Přihlášení | Sběr požadavků';
     appRoot.innerHTML = vykresliPrihlaseniView(zprava);
     pripojLogikuPrihlaseni(appRoot);
     return;
   }
+
+  document.title =
+    relace.role === 'MANAZER'
+      ? 'Manažer projektu | Sběr požadavků'
+      : relace.role === 'VYVOJAR'
+      ? 'Vývojář | Sběr požadavků'
+      : relace.role === 'POZOROVATEL'
+      ? 'Pozorovací tým | Sběr požadavků'
+      : 'Zákazník | Sběr požadavků';
 
   const rozparsovano = router.rozparsujCestu(cesta);
   let obsahHtml = '';

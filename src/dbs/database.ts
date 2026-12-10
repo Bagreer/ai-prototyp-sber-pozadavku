@@ -71,6 +71,12 @@ export const dbs = {
     return this.nactiDb().zakaznici;
   },
 
+  pridejZakaznika(zakaznik: Zakaznik): void {
+    const db = this.nactiDb();
+    db.zakaznici.push(zakaznik);
+    this.ulozDb(db);
+  },
+
   najdiZakaznika(idZakaznika: string): Zakaznik | undefined {
     return this.nactiDb().zakaznici.find((z) => z.id_zakaznika === idZakaznika);
   },

@@ -33,6 +33,11 @@ export interface Zakazka {
   // Příznaky jednorázových časových notifikací
   upozorneni_3dny_odeslano: boolean;
   upominka_24h_odeslana: boolean;
+  souhlasy_akci?: Record<string, RoleUzivatele[]>;
+  pripominky_zadani?: string[];
+  odhad_tymovy?: string;
+  odhad_dalsi?: string;
+  odhad_poznamky?: string;
 }
 
 export interface PozorovaciTym {

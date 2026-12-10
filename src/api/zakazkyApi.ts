@@ -1,5 +1,6 @@
 import { dbs } from '../dbs/database';
 import {
+  OdhadRole,
   Pozadavek,
   SessionData,
   SimulovanyEmail,
@@ -8,6 +9,7 @@ import {
   Zakaznik,
 } from '../types/domain';
 import { authGuard } from './authGuard';
+import { spocitejSouhrnOdhaduRoli, validujOdhadyRoli } from './odhadyRoli';
 import { serviceTasks } from './serviceTasks';
 import { stavovyAutomat } from './stavovyAutomat';
 
@@ -685,7 +687,8 @@ export const zakazkyApi = {
     relace: SessionData | null,
     idZakazky: string,
     akce: 'ODHADY' | 'PROVEDTELNOST' | 'LADENI_ZADANI' | 'PREDELANI_ZADANI' | 'SPOLECNA_SCHUZKA' | 'ZKOMPLETOVANI',
-    data: Record<string, string> = {}
+    data: Record<string, string> = {},
+    odhadyRole?: OdhadRole[]
   ): string {
     const prihlaseny = authGuard.vyzadujRole(relace, ['MANAZER', 'VYVOJAR']);
     const zakazka = dbs.najdiZakazku(idZakazky);
@@ -699,6 +702,9 @@ export const zakazkyApi = {
     }
     const roleList = souhlasy[akce] || [];
     const prvniSouhlas = roleList.length === 0;
+    const maNavrhOdhaduRoli = Boolean(zakazka.odhady_roli?.length);
+    const navrhOdhaduRoli =
+      akce === 'ODHADY' && !maNavrhOdhaduRoli ? validujOdhadyRoli(odhadyRole) : undefined;
     if (akce === 'PREDELANI_ZADANI' && prvniSouhlas && !data.hodnoceni?.trim()) {
       throw new Error('Před schválením předělávání zadejte hodnocení rozsahu úprav.');
     }
@@ -706,10 +712,17 @@ export const zakazkyApi = {
     souhlasy[akce] = roleList;
     zakazka.souhlasy_akci = souhlasy;
 
+    if (navrhOdhaduRoli) {
+      zakazka.odhady_roli = navrhOdhaduRoli;
+      zakazka.odhad_dalsi = data.odhad_dalsi?.trim() || '';
+      zakazka.odhad_poznamky = data.odhad_poznamky?.trim() || '';
+      zakazka.odhad_zdroju = navrhOdhaduRoli
+        .map((odhad) => `${odhad.pocet_lidi}x ${odhad.nazev_role}`)
+        .join(', ');
+    }
+
     if (prvniSouhlas) {
-      if (akce === 'ODHADY' && data.odhad_zdroju?.trim()) {
-        zakazka.odhad_zdroju = data.odhad_zdroju.trim();
-      } else if (akce === 'LADENI_ZADANI') {
+      if (akce === 'LADENI_ZADANI') {
         zakazka.specifikace_zadani =
           data.specifikace_zadani?.trim() || zakazka.specifikace_zadani;
       } else if (akce === 'PREDELANI_ZADANI') {
@@ -717,8 +730,9 @@ export const zakazkyApi = {
       }
     }
 
+    dbs.ulozZakazku(zakazka);
+
     if (!roleList.includes('MANAZER') || !roleList.includes('VYVOJAR')) {
-      dbs.ulozZakazku(zakazka);
       return `Souhlas role ${role === 'MANAZER' ? 'Manažer projektu' : 'Vývojář'} byl uložen. Čeká se na souhlas druhé role.`;
     }
 
@@ -749,7 +763,7 @@ export const zakazkyApi = {
       zakazka.souhlasy_akci = souhlasy;
       dbs.ulozZakazku(zakazka);
     } else if (akce === 'ODHADY') {
-      this.dokonciVypracovaniOdhadu(relace, idZakazky, zakazka.odhad_zdroju);
+      this.dokonciVypracovaniOdhadu(relace, idZakazky);
     } else if (akce === 'ZKOMPLETOVANI') {
       this.zkompletujPozadavky(relace, idZakazky);
     }
@@ -766,11 +780,7 @@ export const zakazkyApi = {
 
   dokonciVypracovaniOdhadu(
     relace: SessionData | null,
-    idZakazky: string,
-    odhadZdroju: string,
-    odhadTymovy?: string,
-    odhadDalsi?: string,
-    odhadPoznamky?: string
+    idZakazky: string
   ): void {
     const schvalujici = authGuard.vyzadujRole(relace, ['VYVOJAR', 'MANAZER']);
     const zakazka = dbs.najdiZakazku(idZakazky);
@@ -786,13 +796,10 @@ export const zakazkyApi = {
       throw new Error('Před dokončením odhadů musí zakázka obsahovat alespoň jeden požadavek.');
     }
 
-    const soucetHodin = pozadavky.reduce((acc, p) => acc + p.odhad_casu, 0);
+    const odhadyRoli = validujOdhadyRoli(zakazka.odhady_roli);
+    const souhrnOdhadu = spocitejSouhrnOdhaduRoli(odhadyRoli);
     stavovyAutomat.overPrechod(zakazka.stav, 'Čeká na odeslání');
-    zakazka.casovy_odhad_hodiny = soucetHodin;
-    zakazka.odhad_zdroju = odhadZdroju.trim() || '1x Full-stack vývojář, 1x Tester';
-    zakazka.odhad_tymovy = odhadTymovy?.trim() || '';
-    zakazka.odhad_dalsi = odhadDalsi?.trim() || '';
-    zakazka.odhad_poznamky = odhadPoznamky?.trim() || '';
+    zakazka.casovy_odhad_hodiny = souhrnOdhadu.cas_hodiny;
     zakazka.stav = 'Čeká na odeslání';
     zakazka.datum_zmeny_stavu = dbs.ziskejVirtualniCas();
     dbs.ulozZakazku(zakazka);
@@ -813,20 +820,30 @@ export const zakazkyApi = {
     dbs.ulozZakazku(zakazka);
 
     const pozadavky = dbs.ziskejPozadavky(idZakazky);
-    const soucetNakladu = pozadavky.reduce((acc, p) => acc + p.odhad_nakladu, 0);
+    const odhadyRoli = zakazka.odhady_roli || [];
+    const souhrnOdhadu = spocitejSouhrnOdhaduRoli(odhadyRoli);
     const seznamText = pozadavky
       .map(
         (p, i) =>
-          `${i + 1}. [${p.je_funkcni ? 'F' : 'NF'} | Priorita ${p.priorita}] ${p.nazev} (${p.odhad_casu} hod, ${p.odhad_nakladu.toLocaleString('cs-CZ')} Kč)`
+          `${i + 1}. [${p.je_funkcni ? 'F' : 'NF'} | Priorita ${p.priorita}] ${p.nazev} (${p.odhad_casu} hod)`
       )
       .join('\n');
+    const odhadyRoliText = odhadyRoli
+      .map((odhad) => {
+        const celkemHodin = odhad.pocet_lidi * odhad.cas_hodin_na_osobu;
+        const celkemNakladu = odhad.pocet_lidi * odhad.naklady_kc_na_osobu;
+        return `- ${odhad.nazev_role}: počet osob ${odhad.pocet_lidi}, ${odhad.cas_hodin_na_osobu} hod/osoba (${celkemHodin} hod celkem), ${odhad.naklady_kc_na_osobu.toLocaleString('cs-CZ')} Kč/osoba (${celkemNakladu.toLocaleString('cs-CZ')} Kč celkem)`;
+      })
+      .join('\n');
+    const dalsiText = zakazka.odhad_dalsi ? `\nDalší: ${zakazka.odhad_dalsi}` : '';
+    const poznamkyText = zakazka.odhad_poznamky ? `\nPoznámky: ${zakazka.odhad_poznamky}` : '';
 
     serviceTasks.odesliEmail(
       idZakazky,
       zakaznik.id_zakaznika,
       zakaznik.email,
       `Finální zadání ke schválení – ${zakazka.nazev} (${idZakazky})`,
-      `Specifikace zadání:\n${zakazka.specifikace_zadani}\n\nSpecifikované požadavky:\n${seznamText}\n\nCelkový časový odhad: ${zakazka.casovy_odhad_hodiny} hod | Odhad nákladů: ${soucetNakladu.toLocaleString('cs-CZ')} Kč | Zdroje: ${zakazka.odhad_zdroju}`,
+      `Specifikace zadání:\n${zakazka.specifikace_zadani}\n\nSpecifikované požadavky:\n${seznamText}\n\nOdhady podle rolí:\n${odhadyRoliText}${dalsiText}${poznamkyText}\n\nCelkový časový odhad: ${souhrnOdhadu.cas_hodiny} hod | Odhad nákladů: ${souhrnOdhadu.naklady_kc.toLocaleString('cs-CZ')} Kč`,
       'FINALNI_ZADANI',
       false
     );

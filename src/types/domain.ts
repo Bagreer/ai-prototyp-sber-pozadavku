@@ -38,7 +38,15 @@ export interface Zakazka {
   odhad_tymovy?: string;
   odhad_dalsi?: string;
   odhad_poznamky?: string;
+  odhady_roli?: OdhadRole[];
   poznamky_proveditelnosti?: PoznamkaProveditelnosti[];
+}
+
+export interface OdhadRole {
+  nazev_role: string;
+  pocet_lidi: number;
+  cas_hodin_na_osobu: number;
+  naklady_kc_na_osobu: number;
 }
 
 export interface PoznamkaProveditelnosti {

@@ -5,6 +5,11 @@ import {
   formatujDatumCas,
   ziskejStitekStavu,
 } from '../sdilene/layout';
+import {
+  pripojLogikuFormulareOdhaduRoli,
+  vykresliFormularOdhaduRoli,
+  vykresliSouhrnOdhaduRoli,
+} from '../sdilene/odhadyRoliView';
 
 export function vykresliToBeModelView(): string {
   return `
@@ -142,6 +147,8 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
   const { zakazka, zakaznik, pozadavky, zaznamy_pozorovani, zaznamy_schuzek } = detail;
   const celkemHodin = pozadavky.reduce((acc, p) => acc + p.odhad_casu, 0);
   const celkemNakladu = pozadavky.reduce((acc, p) => acc + p.odhad_nakladu, 0);
+  const souhlasyOdhadu = zakazka.souhlasy_akci?.ODHADY || [];
+  const navrhOdhaduExistuje = Boolean(zakazka.odhady_roli?.length);
   const poznamkyProveditelnosti = zakazka.poznamky_proveditelnosti || [];
   const souhlasyProveditelnosti = zakazka.souhlasy_akci?.PROVEDTELNOST || [];
   const pocetPoznamekManazera = poznamkyProveditelnosti.filter(
@@ -357,24 +364,48 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
 
         <div class="sub-box" style="margin-top:1rem;">
           <p>
-            <strong>Souhrn odhadů:</strong> ${celkemHodin} hod | ${celkemNakladu.toLocaleString(
+            <strong>Odhady jednotlivých požadavků (interní):</strong> ${celkemHodin} hod | ${celkemNakladu.toLocaleString(
     'cs-CZ'
   )} Kč
           </p>
           ${
             zakazka.stav === 'Čeká na vypracování odhadů'
               ? `
-            <div class="inline-form">
-              <input type="text" id="dev-zdroje" value="${escapeHtml(
-                zakazka.odhad_zdroju || '1x Backend vývojář, 1x Frontend vývojář, 1x Tester'
-              )}" placeholder="Odhad potřebných zdrojů (experti, licence)..." />
-              <button type="button" class="btn btn-primary" id="btn-dokoncit-odhady">
-                Odsouhlasit odhady a odeslat ke společnému schválení (UC-09)
-              </button>
-            </div>`
-              : `<p class="muted">Odhad zdrojů: ${escapeHtml(
-                  zakazka.odhad_zdroju || 'Zatím nevyplněno'
-                )}</p>`
+            <strong>Odhady podle rolí</strong>
+            ${
+              navrhOdhaduExistuje
+                ? vykresliSouhrnOdhaduRoli(
+                    zakazka.odhady_roli || [],
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )
+                : vykresliFormularOdhaduRoli(
+                    'dev-odhady',
+                    zakazka.odhady_roli,
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )
+            }
+            ${
+              !souhlasyOdhadu.includes('VYVOJAR')
+                ? `<button type="button" class="btn btn-primary" id="dev-odhady-approve">
+                    Odsouhlasit odhady a odeslat ke společnému schválení (UC-09)
+                  </button>`
+                : '<p class="muted">Vývojář již odhady odsouhlasil.</p>'
+            }
+            ${
+              souhlasyOdhadu.includes('MANAZER')
+                ? '<p class="muted">Manažer již odhady odsouhlasil.</p>'
+                : '<p class="muted">Čeká se na souhlas manažera.</p>'
+            }`
+              : zakazka.odhady_roli?.length
+                ? `<strong>Finální souhrn odhadů podle rolí:</strong>
+                  ${vykresliSouhrnOdhaduRoli(
+                    zakazka.odhady_roli,
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )}`
+                : `<p class="muted">Odhady podle rolí zatím nejsou vyplněny.</p>`
           }
         </div>
       </div>
@@ -484,11 +515,20 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
     });
   });
 
-  root.querySelector<HTMLButtonElement>('#btn-dokoncit-odhady')?.addEventListener('click', () => {
-    const odhad_zdroju = root.querySelector<HTMLInputElement>('#dev-zdroje')?.value || '';
+  pripojLogikuFormulareOdhaduRoli(root, 'dev-odhady', (formData) => {
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'ODHADY', data: { odhad_zdroju } },
+      payload: {
+        id_zakazky: idZakazky,
+        akce: 'ODHADY',
+        data: formData
+          ? {
+              odhad_dalsi: formData.odhad_dalsi,
+              odhad_poznamky: formData.odhad_poznamky,
+            }
+          : undefined,
+        odhady_roli: formData?.odhady_roli,
+      },
     });
   });
 }

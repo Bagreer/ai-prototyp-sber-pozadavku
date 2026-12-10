@@ -6,6 +6,7 @@
 - Doplněno dvojí odsouhlasení manažerem a vývojářem pro vyhodnocení proveditelnosti, společné doladění zadání a dokončení odhadů; přechod do dalších stavů proběhne až po souhlasu obou rolí.
 - Předělávání zadání nyní vyžaduje souhlas manažera i vývojáře v každém kole; přímá akce je vedena stejným schvalovacím tokem a její souhlasy se po dokončení kola resetují.
 - Posouzení proveditelnosti nyní umožňuje manažerovi i vývojáři uložit až pět samostatných, rolí označených poznámek; poznámky se po schválení uzamknou a zůstanou v záznamu zakázky.
+- Finální odhady lze rozdělit do dynamických rolí s počtem lidí a časem i náklady na osobu; souhrn, pole Další a poznámky se posílají zákazníkovi, náklady jednotlivých požadavků zůstávají interní.
 
 - Přidán dynamický název záložky prohlížeče podle role přihlášeného uživatele; po odhlášení se zobrazí obecný název aplikace.
 - Přidána záložka Správa zákazníků pro manažera; manažer může zobrazit zákazníky a vytvořit nového odběratele se společností, kontaktní osobou a e-mailem.

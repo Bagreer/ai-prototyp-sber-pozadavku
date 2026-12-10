@@ -1,4 +1,4 @@
-import { RoleUzivatele } from '../types/domain';
+import { OdhadRole, RoleUzivatele } from '../types/domain';
 
 export type AppAkce =
   | {
@@ -11,7 +11,7 @@ export type AppAkce =
   | { type: 'ZMEDIT_DATUM_SCHUZKY'; payload: { id_zakazky: string; id_schuzky: string; termin: string } }
   | { type: 'ZMENIT_TERMIN_POZOROVANI'; payload: { id_zakazky: string; novy_termin: string } }
   | { type: 'PRIDAT_POZNAMKU_PROVEDTELNOSTI'; payload: { id_zakazky: string; text: string } }
-  | { type: 'SCHVALIT_AKCI'; payload: { id_zakazky: string; akce: 'ODHADY' | 'PROVEDTELNOST' | 'LADENI_ZADANI' | 'PREDELANI_ZADANI' | 'SPOLECNA_SCHUZKA' | 'ZKOMPLETOVANI'; data?: Record<string, string> } }
+  | { type: 'SCHVALIT_AKCI'; payload: { id_zakazky: string; akce: 'ODHADY' | 'PROVEDTELNOST' | 'LADENI_ZADANI' | 'PREDELANI_ZADANI' | 'SPOLECNA_SCHUZKA' | 'ZKOMPLETOVANI'; data?: Record<string, string>; odhady_roli?: OdhadRole[] } }
   | {
       type: 'UPRAVIT_POZADAVEK';
       payload: {
@@ -117,8 +117,7 @@ export type AppAkce =
       type: 'DOKONCIT_ODHADY';
       payload: {
         id_zakazky: string;
-        odhad_zdroju: string;
-        odhad_tymovy?: string;
+        odhady_roli: OdhadRole[];
         odhad_dalsi?: string;
         odhad_poznamky?: string;
       };

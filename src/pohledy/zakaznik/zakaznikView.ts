@@ -1,4 +1,5 @@
 import { DetailZakazkyDto, PrehledProRoliDto } from '../../api/zakazkyApi';
+import { spocitejSouhrnOdhaduRoli } from '../../api/odhadyRoli';
 import { stavovyAutomat } from '../../api/stavovyAutomat';
 import { dispatcher } from '../../dispatcher/dispatcher';
 import { SimulovanyEmail } from '../../types/domain';
@@ -7,6 +8,7 @@ import {
   formatujDatumCas,
   ziskejStitekStavu,
 } from '../sdilene/layout';
+import { vykresliSouhrnOdhaduRoli } from '../sdilene/odhadyRoliView';
 
 function vykresliKartuEmailu(email: SimulovanyEmail): string {
   let akceHtml = '';
@@ -172,6 +174,8 @@ export function vykresliEmailyView(prehled: PrehledProRoliDto, jeZakaznik: boole
 export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
   const { zakazka, pozadavky, emaily } = detail;
   const ukoncena = stavovyAutomat.jeKonecnyStav(zakazka.stav);
+  const odhadyRoli = zakazka.odhady_roli || [];
+  const souhrnOdhaduRoli = spocitejSouhrnOdhaduRoli(odhadyRoli);
 
   return `
     <div class="page-header">
@@ -188,12 +192,27 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
       <h3>Souhrn zadání pro zákazníka</h3>
       <p><strong>Specifikace zadání:</strong><br/>${escapeHtml(zakazka.specifikace_zadani)}</p>
       <p>
-        <strong>Celkový časový odhad:</strong> ${
+        <strong>${odhadyRoli.length ? 'Celkový časový odhad podle rolí:' : 'Celkový časový odhad:'}</strong> ${
           zakazka.casovy_odhad_hodiny > 0 ? `${zakazka.casovy_odhad_hodiny} hod` : 'Zatím nestanoven'
         } |
-        <strong>Odhad zdrojů:</strong> ${escapeHtml(zakazka.odhad_zdroju || 'Zatím nestanoven')} |
+        <strong>Odhad nákladů podle rolí:</strong> ${
+          odhadyRoli.length
+            ? `${souhrnOdhaduRoli.naklady_kc.toLocaleString('cs-CZ')} Kč`
+            : 'Zatím nestanoven'
+        } |
         <strong>Odmítnutí zadání:</strong> ${zakazka.pocet_kol_uprav} / 3
       </p>
+      ${
+        odhadyRoli.length
+          ? vykresliSouhrnOdhaduRoli(
+              odhadyRoli,
+              zakazka.odhad_dalsi,
+              zakazka.odhad_poznamky
+            )
+          : `<p><strong>Odhad zdrojů:</strong> ${escapeHtml(
+              zakazka.odhad_zdroju || 'Zatím nestanoven'
+            )}</p>`
+      }
 
       <h4>Specifikované požadavky (${pozadavky.length})</h4>
       <div class="table-responsive">
@@ -204,7 +223,6 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
               <th>Typ</th>
               <th>Priorita</th>
               <th>Odhad času</th>
-              <th>Odhad nákladů</th>
             </tr>
           </thead>
           <tbody>
@@ -218,11 +236,10 @@ export function vykresliZakaznikDetail(detail: DetailZakazkyDto): string {
                   <td>${p.je_funkcni ? 'Funkční' : 'Nefunkční'}</td>
                   <td>${p.priorita}</td>
                   <td>${p.odhad_casu} hod</td>
-                  <td>${p.odhad_nakladu.toLocaleString('cs-CZ')} Kč</td>
                 </tr>`
                     )
                     .join('')
-                : '<tr><td colspan="5" class="muted">Požadavky jsou právě zpracovávány.</td></tr>'
+                : '<tr><td colspan="4" class="muted">Požadavky jsou právě zpracovávány.</td></tr>'
             }
           </tbody>
         </table>

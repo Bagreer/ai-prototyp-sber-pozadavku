@@ -7,12 +7,17 @@
 - Přidána kontrola pořadí provádění schůzek: schůzka se zástupci oddělení nelze provést před úvodní schůzkou se zákazníkem; UC-07 zůstává dostupná až po splnění stavu „Kompletní po úpravě“.
 - Doplňující schůzka nelze sjednat ani provést před úvodní schůzkou ani před schůzkou se zástupci oddělení; stejná pravidla platí na API i v detailu manažera.
 
+## 2026-12-11
+
+- Doplněny popisky všech parametrů požadavku ve formuláři vývojáře, opraven duplicitní výběr funkčnosti a upřesněno, že náklady začínají na 0 Kč bez horního limitu.
+
 ## 2026-12-10
 
 - Na základě schválené výjimky ze specifikace se povolují dvě kola úprav a zakázka se ukončí až při třetím odmítnutí (`pocet_kol_uprav >= 3`); počitadla a informace v UI byly sjednoceny na počet odmítnutí.
 - Doplněno dvojí odsouhlasení manažerem a vývojářem pro vyhodnocení proveditelnosti, společné doladění zadání a dokončení odhadů; přechod do dalších stavů proběhne až po souhlasu obou rolí.
 - Předělávání zadání nyní vyžaduje souhlas manažera i vývojáře v každém kole; přímá akce je vedena stejným schvalovacím tokem a její souhlasy se po dokončení kola resetují.
 - Posouzení proveditelnosti nyní umožňuje manažerovi i vývojáři uložit až pět samostatných, rolí označených poznámek; poznámky se po schválení uzamknou a zůstanou v záznamu zakázky.
+- Finální odhady lze rozdělit do dynamických rolí s počtem lidí a časem i náklady na osobu; souhrn, pole Další a poznámky se posílají zákazníkovi, náklady jednotlivých požadavků zůstávají interní.
 
 - Přidán dynamický název záložky prohlížeče podle role přihlášeného uživatele; po odhlášení se zobrazí obecný název aplikace.
 - Přidána záložka Správa zákazníků pro manažera; manažer může zobrazit zákazníky a vytvořit nového odběratele se společností, kontaktní osobou a e-mailem.

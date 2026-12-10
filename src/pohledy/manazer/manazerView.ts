@@ -6,6 +6,11 @@ import {
   formatujDatumCas,
   ziskejStitekStavu,
 } from '../sdilene/layout';
+import {
+  pripojLogikuFormulareOdhaduRoli,
+  vykresliFormularOdhaduRoli,
+  vykresliSouhrnOdhaduRoli,
+} from '../sdilene/odhadyRoliView';
 import { Zakaznik } from '../../types/domain';
 
 export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
@@ -175,6 +180,8 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
 
   const planovaneSchuzky = schuzky.filter((s) => s.stav === 'plánovaná');
   const provedeneSchuzky = schuzky.filter((s) => s.stav === 'provedená');
+  const souhlasyOdhadu = zakazka.souhlasy_akci?.ODHADY || [];
+  const navrhOdhaduExistuje = Boolean(zakazka.odhady_roli?.length);
   const uvodniSchuzka = schuzky.find((s) => s.typ_schuzky === 'UVODNI_ZAKAZNIK');
   const schuzkaOddeleni = schuzky.find((s) => s.typ_schuzky === 'ZASTUPCI_ODDELENI');
   const finalniSchuzka = schuzky.find((s) => s.typ_schuzky === 'FINALNI_ZAKAZNIK');
@@ -483,16 +490,47 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
           zakazka.stav === 'Čeká na vypracování odhadů'
             ? `
           <div class="sub-box">
-            <p>Čeká se na vývojáře (${escapeHtml(
-              vyvojar?.jmeno || ''
-            )}), aby vypracoval odhady. Po jejich zadání je nutné, aby je odsouhlasili manažer i vývojář (UC-09).</p>
-            <input type="text" id="man-odhad-zdroje" value="${escapeHtml(
-              zakazka.odhad_zdroju
-            )}" placeholder="Odhad potřebných zdrojů..." />
-            <button type="button" class="btn btn-primary btn-sm" id="btn-man-odsouhlasit-odhady">
-              Odsouhlasit odhady manažerem
-            </button>
+            <p>Odhady podle rolí musí odsouhlasit manažer i vývojář (UC-09).</p>
+            ${
+              navrhOdhaduExistuje
+                ? vykresliSouhrnOdhaduRoli(
+                    zakazka.odhady_roli || [],
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )
+                : vykresliFormularOdhaduRoli(
+                    'man-odhady',
+                    zakazka.odhady_roli,
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )
+            }
+            ${
+              !souhlasyOdhadu.includes('MANAZER')
+                ? `<button type="button" class="btn btn-primary btn-sm" id="man-odhady-approve">
+                    Odsouhlasit odhady manažerem
+                  </button>`
+                : '<p class="muted">Manažer již odhady odsouhlasil.</p>'
+            }
+            ${
+              souhlasyOdhadu.includes('VYVOJAR')
+                ? '<p class="muted">Vývojář již odhady odsouhlasil.</p>'
+                : '<p class="muted">Čeká se na souhlas vývojáře.</p>'
+            }
           </div>`
+            : ''
+        }
+
+        ${
+          zakazka.stav !== 'Čeká na vypracování odhadů' && zakazka.odhady_roli?.length
+            ? `<div class="sub-box">
+                <strong>Finální souhrn odhadů:</strong>
+                ${vykresliSouhrnOdhaduRoli(
+                  zakazka.odhady_roli,
+                  zakazka.odhad_dalsi,
+                  zakazka.odhad_poznamky
+                )}
+              </div>`
             : ''
         }
 
@@ -752,12 +790,20 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
     });
   });
 
-  root.querySelector<HTMLButtonElement>('#btn-man-odsouhlasit-odhady')?.addEventListener('click', () => {
-    const odhad_zdroju =
-      root.querySelector<HTMLInputElement>('#man-odhad-zdroje')?.value || '';
+  pripojLogikuFormulareOdhaduRoli(root, 'man-odhady', (formData) => {
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'ODHADY', data: { odhad_zdroju } },
+      payload: {
+        id_zakazky: idZakazky,
+        akce: 'ODHADY',
+        data: formData
+          ? {
+              odhad_dalsi: formData.odhad_dalsi,
+              odhad_poznamky: formData.odhad_poznamky,
+            }
+          : undefined,
+        odhady_roli: formData?.odhady_roli,
+      },
     });
   });
 

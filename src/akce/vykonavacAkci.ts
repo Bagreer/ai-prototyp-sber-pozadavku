@@ -67,7 +67,13 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
     }
 
     case 'SCHVALIT_AKCI': {
-      const vysledek = zakazkyApi.schvalitAkci(relace, akce.payload.id_zakazky, akce.payload.akce, akce.payload.data);
+      const vysledek = zakazkyApi.schvalitAkci(
+        relace,
+        akce.payload.id_zakazky,
+        akce.payload.akce,
+        akce.payload.data,
+        akce.payload.odhady_roli
+      );
       return { zprava: vysledek };
     }
 
@@ -217,11 +223,10 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
         akce.payload.id_zakazky,
         'ODHADY',
         {
-          odhad_zdroju: akce.payload.odhad_zdroju,
-          odhad_tymovy: akce.payload.odhad_tymovy || '',
           odhad_dalsi: akce.payload.odhad_dalsi || '',
           odhad_poznamky: akce.payload.odhad_poznamky || '',
-        }
+        },
+        akce.payload.odhady_roli
       );
       return { zprava: vysledek };
     }

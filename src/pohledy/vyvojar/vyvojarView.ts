@@ -5,6 +5,11 @@ import {
   formatujDatumCas,
   ziskejStitekStavu,
 } from '../sdilene/layout';
+import {
+  pripojLogikuFormulareOdhaduRoli,
+  vykresliFormularOdhaduRoli,
+  vykresliSouhrnOdhaduRoli,
+} from '../sdilene/odhadyRoliView';
 
 export function vykresliToBeModelView(): string {
   return `
@@ -142,6 +147,8 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
   const { zakazka, zakaznik, pozadavky, zaznamy_pozorovani, zaznamy_schuzek } = detail;
   const celkemHodin = pozadavky.reduce((acc, p) => acc + p.odhad_casu, 0);
   const celkemNakladu = pozadavky.reduce((acc, p) => acc + p.odhad_nakladu, 0);
+  const souhlasyOdhadu = zakazka.souhlasy_akci?.ODHADY || [];
+  const navrhOdhaduExistuje = Boolean(zakazka.odhady_roli?.length);
   const poznamkyProveditelnosti = zakazka.poznamky_proveditelnosti || [];
   const souhlasyProveditelnosti = zakazka.souhlasy_akci?.PROVEDTELNOST || [];
   const pocetPoznamekManazera = poznamkyProveditelnosti.filter(
@@ -300,7 +307,7 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
             <thead>
               <tr>
                 <th>Název požadavku</th>
-                <th>Typ</th>
+                <th>Funkčnost</th>
                 <th>Priorita</th>
                 <th>Čas</th>
                 <th>Náklady</th>
@@ -336,45 +343,82 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
         <form id="form-novy-pozadavek" class="sub-box" style="margin-top:1rem;">
           <strong>+ Přidat požadavek a odhad pracnosti</strong>
           <div class="form-grid" style="margin-top:0.5rem;">
-            <input type="text" id="poz-nazev" placeholder="Název požadavku..." required />
-            <select id="poz-typ">
-              <option value="true">Funkční (F)</option>
-              <option value="false">Nefunkční (NF)</option>
-            </select>
-            <select id="poz-priorita">
-              <option value="M">M (Must have)</option>
-              <option value="S">S (Should have)</option>
-              <option value="C">C (Could have)</option>
-            </select>
-            <label>Typ požadavku
-              <select id="poz-typ">...</select>
-            </label>
-            <input type="number" id="poz-cas" min="0" value="0" placeholder="Časový odhad (hodiny)" required />
-            <input type="number" id="poz-naklady" min="0" step="1" value="0" placeholder="Náklady (Kč), od 0 bez horního limitu" required />
+            <div class="form-group">
+              <label for="poz-nazev">Název požadavku</label>
+              <input type="text" id="poz-nazev" placeholder="Zadejte název požadavku" required />
+            </div>
+            <div class="form-group">
+              <label for="poz-typ">Funkčnost požadavku</label>
+              <select id="poz-typ">
+                <option value="true">Funkční (F)</option>
+                <option value="false">Nefunkční (NF)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="poz-priorita">Priorita</label>
+              <select id="poz-priorita">
+                <option value="M">M (Must have)</option>
+                <option value="S">S (Should have)</option>
+                <option value="C">C (Could have)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="poz-cas">Odhadovaný čas (hodiny)</label>
+              <input type="number" id="poz-cas" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="poz-naklady">Odhad nákladů (Kč)</label>
+              <input type="number" id="poz-naklady" min="0" step="1" value="0" required />
+              <small class="muted">Od 0 Kč, bez horního limitu.</small>
+            </div>
             <button type="submit" class="btn btn-secondary btn-sm">Uložit požadavek</button>
           </div>
         </form>
 
         <div class="sub-box" style="margin-top:1rem;">
           <p>
-            <strong>Souhrn odhadů:</strong> ${celkemHodin} hod | ${celkemNakladu.toLocaleString(
+            <strong>Odhady jednotlivých požadavků (interní):</strong> ${celkemHodin} hod | ${celkemNakladu.toLocaleString(
     'cs-CZ'
   )} Kč
           </p>
           ${
             zakazka.stav === 'Čeká na vypracování odhadů'
               ? `
-            <div class="inline-form">
-              <input type="text" id="dev-zdroje" value="${escapeHtml(
-                zakazka.odhad_zdroju || '1x Backend vývojář, 1x Frontend vývojář, 1x Tester'
-              )}" placeholder="Odhad potřebných zdrojů (experti, licence)..." />
-              <button type="button" class="btn btn-primary" id="btn-dokoncit-odhady">
-                Odsouhlasit odhady a odeslat ke společnému schválení (UC-09)
-              </button>
-            </div>`
-              : `<p class="muted">Odhad zdrojů: ${escapeHtml(
-                  zakazka.odhad_zdroju || 'Zatím nevyplněno'
-                )}</p>`
+            <strong>Odhady podle rolí</strong>
+            ${
+              navrhOdhaduExistuje
+                ? vykresliSouhrnOdhaduRoli(
+                    zakazka.odhady_roli || [],
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )
+                : vykresliFormularOdhaduRoli(
+                    'dev-odhady',
+                    zakazka.odhady_roli,
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )
+            }
+            ${
+              !souhlasyOdhadu.includes('VYVOJAR')
+                ? `<button type="button" class="btn btn-primary" id="dev-odhady-approve">
+                    Odsouhlasit odhady a odeslat ke společnému schválení (UC-09)
+                  </button>`
+                : '<p class="muted">Vývojář již odhady odsouhlasil.</p>'
+            }
+            ${
+              souhlasyOdhadu.includes('MANAZER')
+                ? '<p class="muted">Manažer již odhady odsouhlasil.</p>'
+                : '<p class="muted">Čeká se na souhlas manažera.</p>'
+            }`
+              : zakazka.odhady_roli?.length
+                ? `<strong>Finální souhrn odhadů podle rolí:</strong>
+                  ${vykresliSouhrnOdhaduRoli(
+                    zakazka.odhady_roli,
+                    zakazka.odhad_dalsi,
+                    zakazka.odhad_poznamky
+                  )}`
+                : `<p class="muted">Odhady podle rolí zatím nejsou vyplněny.</p>`
           }
         </div>
       </div>
@@ -484,11 +528,20 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
     });
   });
 
-  root.querySelector<HTMLButtonElement>('#btn-dokoncit-odhady')?.addEventListener('click', () => {
-    const odhad_zdroju = root.querySelector<HTMLInputElement>('#dev-zdroje')?.value || '';
+  pripojLogikuFormulareOdhaduRoli(root, 'dev-odhady', (formData) => {
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'ODHADY', data: { odhad_zdroju } },
+      payload: {
+        id_zakazky: idZakazky,
+        akce: 'ODHADY',
+        data: formData
+          ? {
+              odhad_dalsi: formData.odhad_dalsi,
+              odhad_poznamky: formData.odhad_poznamky,
+            }
+          : undefined,
+        odhady_roli: formData?.odhady_roli,
+      },
     });
   });
 }

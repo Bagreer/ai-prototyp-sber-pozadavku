@@ -38,6 +38,12 @@ export interface Zakazka {
   odhad_tymovy?: string;
   odhad_dalsi?: string;
   odhad_poznamky?: string;
+  poznamky_proveditelnosti?: PoznamkaProveditelnosti[];
+}
+
+export interface PoznamkaProveditelnosti {
+  autor_role: Extract<RoleUzivatele, 'MANAZER' | 'VYVOJAR'>;
+  text: string;
 }
 
 export interface PozorovaciTym {

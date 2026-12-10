@@ -10,6 +10,7 @@ export type AppAkce =
   | { type: 'VYTVORIT_ZAKAZNIKA'; payload: { nazev_spolecnosti: string; kontaktni_osoba: string; email: string } }
   | { type: 'ZMEDIT_DATUM_SCHUZKY'; payload: { id_zakazky: string; id_schuzky: string; termin: string } }
   | { type: 'ZMENIT_TERMIN_POZOROVANI'; payload: { id_zakazky: string; novy_termin: string } }
+  | { type: 'PRIDAT_POZNAMKU_PROVEDTELNOSTI'; payload: { id_zakazky: string; text: string } }
   | { type: 'SCHVALIT_AKCI'; payload: { id_zakazky: string; akce: 'ODHADY' | 'PROVEDTELNOST' | 'LADENI_ZADANI' | 'PREDELANI_ZADANI' | 'SPOLECNA_SCHUZKA' | 'ZKOMPLETOVANI'; data?: Record<string, string> } }
   | {
       type: 'UPRAVIT_POZADAVEK';

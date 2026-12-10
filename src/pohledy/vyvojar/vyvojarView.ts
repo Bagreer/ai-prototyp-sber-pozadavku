@@ -82,7 +82,6 @@ export function vykresliVyvojarPrehled(prehled: PrehledProRoliDto): string {
         <h1>Přiřazené zakázky (Vývojář)</h1>
         <p class="muted">Spolupráce s manažerem na specifikaci požadavků a tvorba odhadů časů a zdrojů (UC-05 až UC-10).</p>
       </div>
-      <button type="button" class="btn btn-secondary" data-nav="/to-be">Zobrazit model TO-BE</button>
     </div>
 
     <div class="card">
@@ -126,6 +125,15 @@ export function vykresliVyvojarPrehled(prehled: PrehledProRoliDto): string {
           </tbody>
         </table>
       </div>
+    </div>
+
+    <div class="card">
+      <h3>Klíčové vazby na databázové entity a servisní úlohy</h3>
+      <ul class="clean-list">
+        <li><strong>Stavový automat zakázky:</strong> Řídí přechody mezi 10 definovanými stavy od <code>Nová</code> po <code>Schválená</code> / <code>Ukončená (nesplněno)</code>.</li>
+        <li><strong>Limit kol úprav (REQ-F-24):</strong> Zákazník může zadání odmítnout dvakrát a po každém odmítnutí následuje kolo úprav. Po třetím odmítnutí (<code>pocet_kol_uprav &gt;= 3</code>) se zakázka automaticky ukončí.</li>
+        <li><strong>Časové lhůty (REQ-F-21, F-25, F-26):</strong> 3 dny před koncem pozorování varování manažerovi; 24 h bez reakce zákazníka upomínka; 48 h bez reakce automatické schválení.</li>
+      </ul>
     </div>
   `;
 }

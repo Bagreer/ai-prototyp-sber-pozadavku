@@ -21,7 +21,7 @@ export function vykresliPrihlaseniView(
             u.role === 'MANAZER'
               ? 'Plný přístup ke všem zakázkám, zakládání z mandátu, schůzky, komunikace se zákazníkem.'
               : u.role === 'VYVOJAR'
-              ? 'Přístup k modelu TO-BE, společné schůzce se zákazníkem po zkompletování (UC-07), společné ladění zadání s manažerem a tvorba časových odhadů.'
+              ? 'Společná schůzka se zákazníkem po zkompletování (UC-07), společné ladění zadání s manažerem a tvorba časových odhadů.'
               : 'Evidence zjištění z on-site pozorování u zákazníka a hlášení průběhu manažerovi.'
           }
         </p>

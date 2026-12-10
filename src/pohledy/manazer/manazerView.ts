@@ -171,6 +171,7 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
     schuzky,
     zaznamy_schuzek,
     zaznamy_pozorovani,
+    notifikace,
   } = detail;
 
   const stepperHtml = PORADI_STAVU.map((s) => {
@@ -354,6 +355,18 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
 
       ${zakazka.upozorneni_3dny_odeslano && !zakazka.pozorovani_dokonceno
       ? `<div class="alert alert-error">Upozornění (REQ-F-21): Do termínu pozorování zbývají nejvýše 3 dny a pozorování ještě není dokončeno!</div>`
+      : ''
+    }
+
+      ${notifikace.length > 0
+      ? `<div class="sub-box">
+          <strong>Upozornění a hlášení k této zakázce:</strong>
+          <ul class="clean-list">
+            ${notifikace
+        .map((n) => `<li><strong>${formatujDatumCas(n.datum)}:</strong> ${escapeHtml(n.text)}</li>`)
+        .join('')}
+          </ul>
+        </div>`
       : ''
     }
 

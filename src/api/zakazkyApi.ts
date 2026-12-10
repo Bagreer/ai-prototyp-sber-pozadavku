@@ -34,6 +34,7 @@ export interface DetailZakazkyDto {
   zaznamy_schuzek: ReturnType<typeof dbs.ziskejZaznamySchuzek>;
   zaznamy_pozorovani: ReturnType<typeof dbs.ziskejZaznamyPozorovani>;
   emaily: SimulovanyEmail[];
+  notifikace: ReturnType<typeof dbs.ziskejNotifikace>;
 }
 
 function zakazkaMaOdeslaneFinalniZadani(idZakazky: string): boolean {
@@ -132,6 +133,10 @@ export const zakazkyApi = {
         ? dbs.ziskejEmaily().filter((e) => e.id_zakazky === idZakazky)
         : [];
 
+    const notifikace = dbs
+      .ziskejNotifikace()
+      .filter((n) => n.id_zakazky === idZakazky && n.pro_roli === platnaRelace.role);
+
     return {
       zakazka,
       zakaznik: dbs.najdiZakaznika(zakazka.id_zakaznika),
@@ -144,6 +149,7 @@ export const zakazkyApi = {
       zaznamy_schuzek: zaznamySchuzek,
       zaznamy_pozorovani: zaznamyPozorovani,
       emaily,
+      notifikace,
     };
   },
 

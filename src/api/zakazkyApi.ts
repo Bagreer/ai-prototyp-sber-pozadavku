@@ -315,10 +315,23 @@ export const zakazkyApi = {
     idZakazky: string,
     novyTermin: string
   ): void {
-    authGuard.vyzadujRole(relace, ['MANAZER', 'POZOROVATEL']);
+    const platnaRelace = authGuard.vyzadujRole(relace, ['MANAZER', 'POZOROVATEL']);
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+
+    authGuard.overPristupKZakazce(platnaRelace, zakazka, dbs.ziskejPozorovaciTymy());
+
     if (!novyTermin) throw new Error('Nový termín pozorování je povinný.');
+    if (Number.isNaN(new Date(novyTermin).getTime())) {
+      throw new Error('Nový termín pozorování není platný datum a čas.');
+    }
+    if (zakazka.stav !== 'V realizaci') {
+      throw new Error('Termín pozorování lze měnit pouze ve stavu zakázky "V realizaci".');
+    }
+    if (zakazka.pozorovani_dokonceno) {
+      throw new Error('Termín nelze měnit po dokončení pozorování.');
+    }
+
     zakazka.termin_pozorovani = novyTermin;
     dbs.ulozZakazku(zakazka);
   },
@@ -802,7 +815,7 @@ export const zakazkyApi = {
     const roleList = souhlasy[akce] || [];
     const prvniSouhlas = roleList.length === 0;
     const maNavrhOdhaduRoli = Boolean(zakazka.odhady_roli?.length);
-    const navrhOdhaduRoli =
+    const navrhOdhatuRoli =
       akce === 'ODHADY' && !maNavrhOdhaduRoli ? validujOdhadyRoli(odhadyRole) : undefined;
     if (akce === 'PREDELANI_ZADANI' && prvniSouhlas && !data.hodnoceni?.trim()) {
       throw new Error('Před schválením předělávání zadejte hodnocení rozsahu úprav.');
@@ -811,11 +824,11 @@ export const zakazkyApi = {
     souhlasy[akce] = roleList;
     zakazka.souhlasy_akci = souhlasy;
 
-    if (navrhOdhaduRoli) {
-      zakazka.odhady_roli = navrhOdhaduRoli;
+    if (navrhOdhatuRoli) {
+      zakazka.odhady_roli = navrhOdhatuRoli;
       zakazka.odhad_dalsi = data.odhad_dalsi?.trim() || '';
       zakazka.odhad_poznamky = data.odhad_poznamky?.trim() || '';
-      zakazka.odhad_zdroju = navrhOdhaduRoli
+      zakazka.odhad_zdroju = navrhOdhatuRoli
         .map((odhad) => `${odhad.pocet_lidi}x ${odhad.nazev_role}`)
         .join(', ');
     }

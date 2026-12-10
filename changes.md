@@ -30,3 +30,4 @@
 - Odstraněna navigační položka a tlačítko modelu TO-BE z rozhraní vývojáře; přihlašovací popis již tuto položku neuvádí.
 - Datum a čas schůzky lze měnit pouze u schůzek ve stavu „plánovaná“; po provedení je termín uložen také do zápisu ze schůzky.
 - Schůzka „Společná konzultační schůzka se zákazníkem (UC-07)“ nyní vyžaduje zadání data a času, který se zobrazí ve zápisech i provedených schůzkách.
+- Pozorovacímu týmu je v detailu zakázky umožněno nastavit nebo upravit plánovaný termín on-site pozorování; změna je dostupná pouze ve stavu „V realizaci“ a před dokončením pozorování, API navíc kontroluje přiřazení člena týmu k zakázce.

@@ -70,6 +70,7 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
   const { zakazka, zakaznik, zaznamy_pozorovani } = detail;
   const pripraveno =
     zakazka.schuzka_oddeleni_dokoncena && zakazka.priprava_pozorovani_dokoncena;
+  const lzeZmenitTermin = zakazka.stav === 'V realizaci' && !zakazka.pozorovani_dokonceno;
 
   return `
     <div class="page-header">
@@ -91,12 +92,17 @@ export function vykresliPozorovatelDetail(detail: DetailZakazkyDto): string {
       <h3>Termín on-site pozorování</h3>
       <div class="inline-form">
         <input type="datetime-local" id="obs-novy-termin" value="${escapeHtml(
-          zakazka.termin_pozorovani.slice(0,16)
-        )}" />
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-obs-zmenit-termin">
+    zakazka.termin_pozorovani.slice(0, 16)
+  )}" ${lzeZmenitTermin ? 'required' : 'disabled'} />
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-obs-zmenit-termin" ${lzeZmenitTermin ? '' : 'disabled'}>
           Změnit termín pozorování
         </button>
       </div>
+      ${lzeZmenitTermin
+      ? '<p class="muted" style="margin-top:0.5rem;">Člen pozorovacího týmu může upravit plánovaný termín pozorování.</p>'
+      : zakazka.pozorovani_dokonceno
+        ? '<p class="muted" style="margin-top:0.5rem;">Termín nelze měnit po dokončení pozorování.</p>'
+        : '<p class="muted" style="margin-top:0.5rem;">Termín lze měnit pouze ve stavu zakázky „V realizaci“.</p>'}
     </div>
 
     <div class="card">
@@ -239,9 +245,12 @@ export function pripojLogikuPozorovatele(root: HTMLElement, idZakazky?: string):
 
   root.querySelector<HTMLButtonElement>('#btn-obs-zmenit-termin')?.addEventListener('click', () => {
     const terminRaw = root.querySelector<HTMLInputElement>('#obs-novy-termin')?.value || '';
+    if (!terminRaw) return;
+    const termin = new Date(terminRaw);
+    if (Number.isNaN(termin.getTime())) return;
     dispatcher.dispatch({
       type: 'ZMENIT_TERMIN_POZOROVANI',
-      payload: { id_zakazky: idZakazky, novy_termin: new Date(terminRaw).toISOString() },
+      payload: { id_zakazky: idZakazky, novy_termin: termin.toISOString() },
     });
   });
 }

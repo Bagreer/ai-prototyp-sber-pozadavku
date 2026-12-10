@@ -228,6 +228,45 @@ export const zakazkyApi = {
     authGuard.vyzadujRole(relace, ['MANAZER']);
     const zakazka = dbs.najdiZakazku(vstup.id_zakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
+    if (!vstup.nazev.trim()) throw new Error('Název schůzky je povinný.');
+    if (!vstup.termin) throw new Error('Datum a čas schůzky jsou povinné.');
+
+    const existujiciSchuzky = dbs.ziskejSchuzky(vstup.id_zakazky);
+    const uvodniProvedena = existujiciSchuzky.some(
+      (s) => s.typ_schuzky === 'UVODNI_ZAKAZNIK' && s.stav === 'provedená'
+    );
+    const schuzkaOddeleniProvedena = existujiciSchuzky.some(
+      (s) => s.typ_schuzky === 'ZASTUPCI_ODDELENI' && s.stav === 'provedená'
+    );
+
+    if (vstup.typ_schuzky === 'UVODNI_ZAKAZNIK' && zakazka.stav !== 'Nová') {
+      throw new Error('Úvodní schůzka se zákazníkem musí být sjednána jako první, ve stavu zakázky „Nová“.');
+    }
+    if (vstup.typ_schuzky === 'ZASTUPCI_ODDELENI') {
+      if (!uvodniProvedena) {
+        throw new Error('Schůzka se zástupci oddělení nelze sjednat před provedením úvodní schůzky se zákazníkem.');
+      }
+      if (zakazka.stav !== 'V realizaci') {
+        throw new Error('Schůzka se zástupci oddělení musí být sjednána ve stavu zakázky „V realizaci“.');
+      }
+    }
+    if (vstup.typ_schuzky === 'OSTATNI') {
+      if (!uvodniProvedena) {
+        throw new Error('Doplňující schůzka nesmí proběhnout před úvodní schůzkou se zákazníkem.');
+      }
+      if (!schuzkaOddeleniProvedena) {
+        throw new Error('Doplňující schůzka nesmí proběhnout před schůzkou se zástupci oddělení.');
+      }
+    }
+
+    if (vstup.typ_schuzky !== 'OSTATNI') {
+      const uzJeSjednana = dbs
+        .ziskejSchuzky(vstup.id_zakazky)
+        .some((s) => s.typ_schuzky === vstup.typ_schuzky);
+      if (uzJeSjednana) {
+        throw new Error('Tento povinný typ schůzky už byl pro zakázku sjednán a může být zapsán pouze jednou.');
+      }
+    }
 
     dbs.ulozSchuzku({
       id_schuzky: `SCH-${Date.now()}`,
@@ -281,8 +320,41 @@ export const zakazkyApi = {
 
     const schuzka = dbs.ziskejSchuzky(idZakazky).find((s) => s.id_schuzky === idSchuzky);
     if (!schuzka) throw new Error('Schůzka nenalezena.');
+    if (schuzka.stav !== 'plánovaná') {
+      throw new Error('Schůzka už byla provedena nebo byla označena jako neprovedená a nelze ji provést podruhé.');
+    }
     if (!zapisPrubehu.trim()) {
       throw new Error('Zápis z průběhu schůzky je povinný (akceptační kritérium UC-02/UC-03).');
+    }
+
+    const vsechnySchuzky = dbs.ziskejSchuzky(idZakazky);
+    if (schuzka.typ_schuzky === 'UVODNI_ZAKAZNIK' && zakazka.stav !== 'Nová') {
+      throw new Error('Úvodní schůzka se zákazníkem musí být provedena jako první, ve stavu zakázky „Nová“.');
+    }
+    if (schuzka.typ_schuzky === 'ZASTUPCI_ODDELENI') {
+      const uvodniProvedena = vsechnySchuzky.some(
+        (s) => s.typ_schuzky === 'UVODNI_ZAKAZNIK' && s.stav === 'provedená'
+      );
+      if (!uvodniProvedena) {
+        throw new Error('Schůzka se zástupci oddělení nelze provést před provedením úvodní schůzky se zákazníkem.');
+      }
+      if (zakazka.stav !== 'V realizaci') {
+        throw new Error('Schůzka se zástupci oddělení musí být provedena až po úvodní schůzce, ve stavu „V realizaci“.');
+      }
+    }
+    if (schuzka.typ_schuzky === 'OSTATNI') {
+      const uvodniProvedena = vsechnySchuzky.some(
+        (s) => s.typ_schuzky === 'UVODNI_ZAKAZNIK' && s.stav === 'provedená'
+      );
+      const oddeleniProvedena = vsechnySchuzky.some(
+        (s) => s.typ_schuzky === 'ZASTUPCI_ODDELENI' && s.stav === 'provedená'
+      );
+      if (!uvodniProvedena) {
+        throw new Error('Doplňující schůzka nesmí proběhnout před úvodní schůzkou se zákazníkem.');
+      }
+      if (!oddeleniProvedena) {
+        throw new Error('Doplňující schůzka nesmí proběhnout před schůzkou se zástupci oddělení.');
+      }
     }
 
     schuzka.stav = 'provedená';
@@ -388,7 +460,7 @@ export const zakazkyApi = {
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
     const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
-    if (!zakaznik) throw new Error('Zákazník nenalezen.');
+    if (!zakaznik) throw new Error('Zákazník nenalezena.');
 
     serviceTasks.odesliEmail(
       idZakazky,
@@ -578,6 +650,13 @@ export const zakazkyApi = {
       throw new Error('UC-07 lze provést pouze ve stavu „Kompletní po úpravě“.');
     }
     if (!termin) throw new Error('Datum a čas společné schůzky jsou povinné.');
+
+    const uzJeSjednana = dbs
+      .ziskejSchuzky(idZakazky)
+      .some((s) => s.typ_schuzky === 'FINALNI_ZAKAZNIK');
+    if (uzJeSjednana) {
+      throw new Error('Společná schůzka se zákazníkem po zkompletování už byla zaznamenána a může proběhnout pouze jednou.');
+    }
 
     stavovyAutomat.overPrechod(zakazka.stav, 'Ve finální verzi ladění');
     const idSchuzky = `SCH-${Date.now()}`;
@@ -804,7 +883,7 @@ export const zakazkyApi = {
     const zakazka = dbs.najdiZakazku(idZakazky);
     if (!zakazka) throw new Error('Zakázka nenalezena.');
     const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
-    if (!zakaznik) throw new Error('Zákazník nenalezen.');
+    if (!zakaznik) throw new Error('Zákazník nenalezena.');
 
     stavovyAutomat.overPrechod(zakazka.stav, 'Čeká na schválení');
     zakazka.stav = 'Čeká na schválení';
@@ -840,7 +919,7 @@ export const zakazkyApi = {
       throw new Error('Upomínku lze odeslat pouze u zakázky ve stavu "Čeká na schválení".');
     }
     const zakaznik = dbs.najdiZakaznika(zakazka.id_zakaznika);
-    if (!zakaznik) throw new Error('Zákazník nenalezen.');
+    if (!zakaznik) throw new Error('Zákazník nenalezena.');
 
     serviceTasks.odesliEmail(
       idZakazky,

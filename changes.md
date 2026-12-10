@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11
+
+- Doplněn přehled povinných kroků projektu do detailu manažera, včetně úvodní schůzky, schůzky se zástupci, přípravy a provedení pozorování, společné schůzky, ladění, odhadů a schválení.
+- Povinné typy schůzek (úvodní, se zástupci oddělení a finální UC-07) lze pro jednu zakázku sjednat i zaznamenat pouze jednou; doplňující schůzky mohou být více.
+- Přidána kontrola pořadí provádění schůzek: schůzka se zástupci oddělení nelze provést před úvodní schůzkou se zákazníkem; UC-07 zůstává dostupná až po splnění stavu „Kompletní po úpravě“.
+- Doplňující schůzka nelze sjednat ani provést před úvodní schůzkou ani před schůzkou se zástupci oddělení; stejná pravidla platí na API i v detailu manažera.
+
 ## 2026-12-10
 
 - Na základě schválené výjimky ze specifikace se povolují dvě kola úprav a zakázka se ukončí až při třetím odmítnutí (`pocet_kol_uprav >= 3`); počitadla a informace v UI byly sjednoceny na počet odmítnutí.

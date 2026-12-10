@@ -175,14 +175,70 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
 
   const planovaneSchuzky = schuzky.filter((s) => s.stav === 'plánovaná');
   const provedeneSchuzky = schuzky.filter((s) => s.stav === 'provedená');
-  const poznamkyProveditelnosti = zakazka.poznamky_proveditelnosti || [];
-  const souhlasyProveditelnosti = zakazka.souhlasy_akci?.PROVEDTELNOST || [];
-  const pocetPoznamekManazera = poznamkyProveditelnosti.filter(
-    (poznamka) => poznamka.autor_role === 'MANAZER'
-  ).length;
-  const pocetPoznamekVyvojare = poznamkyProveditelnosti.filter(
-    (poznamka) => poznamka.autor_role === 'VYVOJAR'
-  ).length;
+  const uvodniSchuzka = schuzky.find((s) => s.typ_schuzky === 'UVODNI_ZAKAZNIK');
+  const schuzkaOddeleni = schuzky.find((s) => s.typ_schuzky === 'ZASTUPCI_ODDELENI');
+  const finalniSchuzka = schuzky.find((s) => s.typ_schuzky === 'FINALNI_ZAKAZNIK');
+  const doplnujiciDostupna =
+    uvodniSchuzka?.stav === 'provedená' &&
+    schuzkaOddeleni?.stav === 'provedená';
+
+  const stavIndex = PORADI_STAVU.indexOf(zakazka.stav);
+  const povinneKroky = [
+    {
+      nazev: 'UC-01/02 – Úvodní schůzka se zákazníkem',
+      stav: uvodniSchuzka?.stav === 'provedená',
+      detail: uvodniSchuzka
+        ? `${uvodniSchuzka.stav === 'provedená' ? 'Provedena' : 'Sjednána, čeká na provedení'} – ${formatujDatumCas(uvodniSchuzka.termin)}`
+        : 'Ještě nebyla sjednána',
+    },
+    {
+      nazev: 'UC-03 – Schůzka se zástupci oddělení',
+      stav: zakazka.schuzka_oddeleni_dokoncena,
+      detail: schuzkaOddeleni
+        ? `${schuzkaOddeleni.stav === 'provedená' ? 'Provedena' : 'Sjednána, čeká na provedení'} – ${formatujDatumCas(schuzkaOddeleni.termin)}`
+        : 'Ještě nebyla sjednána',
+    },
+    {
+      nazev: 'UC-04 – Příprava na on-site pozorování',
+      stav: zakazka.priprava_pozorovani_dokoncena,
+      detail: zakazka.priprava_pozorovani_dokoncena ? 'Odsouhlaseno pozorovacím týmem' : 'Čeká na odsouhlasení pozorovacím týmem',
+    },
+    {
+      nazev: 'UC-05 – On-site pozorování a zkompletování požadavků',
+      stav: zakazka.pozorovani_dokonceno,
+      detail: zakazka.pozorovani_dokonceno ? 'Pozorování dokončeno' : 'Čeká na provedení a zkompletování',
+    },
+    {
+      nazev: 'UC-06 – Společné posouzení úplnosti a proveditelnosti',
+      stav: stavIndex >= PORADI_STAVU.indexOf('Kompletní po úpravě'),
+      detail: stavIndex >= PORADI_STAVU.indexOf('Kompletní po úpravě') ? 'Dokončeno manažerem i vývojářem' : 'Čeká na společné posouzení',
+    },
+    {
+      nazev: 'UC-07 – Společná schůzka se zákazníkem po zkompletování',
+      stav: finalniSchuzka?.stav === 'provedená',
+      detail: finalniSchuzka
+        ? `Provedena – ${formatujDatumCas(finalniSchuzka.termin)}`
+        : 'Ještě nebyla provedena',
+    },
+    {
+      nazev: 'UC-08 až UC-09 – Ladění zadání a odsouhlasení odhadů',
+      stav: stavIndex >= PORADI_STAVU.indexOf('Čeká na odeslání'),
+      detail: stavIndex >= PORADI_STAVU.indexOf('Čeká na odeslání') ? 'Dokončeno' : 'Čeká na společné ladění a odhady',
+    },
+    {
+      nazev: 'REQ-F-15 až UC-11 – Odeslání zadání a schválení zákazníkem',
+      stav: zakazka.stav === 'Schválená',
+      detail: zakazka.stav === 'Schválená' ? 'Schváleno' : 'Čeká na odeslání a zákaznické schválení',
+    },
+  ];
+
+  const povinneKrokyHtml = povinneKroky.map((krok) => `
+    <li>
+      <span class="badge ${krok.stav ? 'badge-success' : 'badge-warning'}">${krok.stav ? 'Dokončeno ✓' : 'Povinný krok'}</span>
+      <strong>${escapeHtml(krok.nazev)}</strong>
+      <span class="muted"> – ${escapeHtml(krok.detail)}</span>
+    </li>
+  `).join('');
 
   const schuzkyHtml = `
     <div class="card">
@@ -210,7 +266,16 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
         <h4>Plánované schůzky k provedení:</h4>
         ${planovaneSchuzky
         .map(
-          (s) => `
+          (s) => {
+            const lzeProvest =
+              s.typ_schuzky === 'UVODNI_ZAKAZNIK'
+                ? zakazka.stav === 'Nová'
+                : s.typ_schuzky === 'ZASTUPCI_ODDELENI'
+                  ? uvodniSchuzka?.stav === 'provedená'
+                  : s.typ_schuzky === 'OSTATNI'
+                    ? doplnujiciDostupna
+                    : true;
+            return `
           <div class="sub-box">
             <div><strong>${escapeHtml(s.nazev)}</strong> (${formatujDatumCas(s.termin)}) – ${escapeHtml(
             s.popis
@@ -227,11 +292,12 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
           )}" placeholder="Zápis z průběhu schůzky (povinné)..." />
               <button type="button" class="btn btn-sm btn-primary" data-provest-schuzku="${escapeHtml(
             s.id_schuzky
-          )}">
+          )}" ${lzeProvest ? '' : 'disabled'}>
                 Zaznamenat provedení schůzky
               </button>
             </div>
-          </div>`
+          </div>`;
+          }
         )
         .join('')}`
       : ''
@@ -240,9 +306,9 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
       <h4>Sjednat novou schůzku (REQ-F-02 / UC-01)</h4>
       <form id="form-sjednat-schuzku" class="inline-form">
         <select id="sch-typ">
-          <option value="UVODNI_ZAKAZNIK">Úvodní schůzka se zákazníkem (UC-02)</option>
-          <option value="ZASTUPCI_ODDELENI">Schůzka se zástupci oddělení (UC-03)</option>
-          <option value="OSTATNI">Doplňující schůzka</option>
+          <option value="UVODNI_ZAKAZNIK" ${uvodniSchuzka || zakazka.stav !== 'Nová' ? 'disabled' : ''}>Úvodní schůzka se zákazníkem (UC-02)${uvodniSchuzka ? ' – už sjednána' : zakazka.stav !== 'Nová' ? ' – krok už nelze sjednat' : ''}</option>
+          <option value="ZASTUPCI_ODDELENI" ${schuzkaOddeleni || uvodniSchuzka?.stav !== 'provedená' ? 'disabled' : ''}>Schůzka se zástupci oddělení (UC-03)${schuzkaOddeleni ? ' – už sjednána' : uvodniSchuzka?.stav !== 'provedená' ? ' – nejdříve úvodní schůzka' : ''}</option>
+          <option value="OSTATNI" ${doplnujiciDostupna ? '' : 'disabled'}>Doplňující schůzka${doplnujiciDostupna ? '' : ' – nejdříve úvodní schůzka a schůzka se zástupci'}</option>
         </select>
         <input type="text" id="sch-nazev" placeholder="Název schůzky..." required />
         <input type="datetime-local" id="sch-termin" value="2026-12-08T10:00" required />
@@ -312,6 +378,15 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
     </div>
   `;
 
+  const poznamkyProveditelnosti = zakazka.poznamky_proveditelnosti || [];
+  const souhlasyProveditelnosti = zakazka.souhlasy_akci?.PROVEDTELNOST || [];
+  const pocetPoznamekManazera = poznamkyProveditelnosti.filter(
+    (poznamka) => poznamka.autor_role === 'MANAZER'
+  ).length;
+  const pocetPoznamekVyvojare = poznamkyProveditelnosti.filter(
+    (poznamka) => poznamka.autor_role === 'VYVOJAR'
+  ).length;
+
   const workflowKrokyHtml = `
     <div class="card">
       <h3>3. Společná práce s vývojářem a komunikace se zákazníkem (UC-05 až UC-10)</h3>
@@ -377,7 +452,7 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
       : ''
     }
 
-        ${zakazka.stav === 'Kompletní po úpravě'
+        ${zakazka.stav === 'Kompletní po úpravě' && !finalniSchuzka
       ? `
           <div class="sub-box">
             <strong>Krok UC-07: Společná schůzka se zákazníkem po zkompletování</strong>
@@ -492,6 +567,13 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
 
     <div class="card stepper-card">
       <div class="stepper">${stepperHtml}</div>
+    </div>
+
+    <div class="card">
+      <h3>Povinné kroky procesu</h3>
+      <ul class="clean-list">
+        ${povinneKrokyHtml}
+      </ul>
     </div>
 
     ${schuzkyHtml}

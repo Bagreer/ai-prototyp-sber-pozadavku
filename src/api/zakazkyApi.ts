@@ -143,7 +143,7 @@ export const zakazkyApi = {
       nazev: string;
       id_zakaznika: string;
       id_vyvojare: string;
-      id_pozorovatele: string;
+      id_pozorovatele: string[];
       termin_pozorovani: string;
       popis_mandatu: string;
     }
@@ -157,13 +157,28 @@ export const zakazkyApi = {
       throw new Error('Vybraný zákazník neexistuje.');
     }
 
+    const uzivatele = dbs.ziskejUzivatele();
+    const vyvojar = uzivatele.find(
+      (u) => u.id_uzivatele === vstup.id_vyvojare && u.role === 'VYVOJAR'
+    );
+    if (!vyvojar) {
+      throw new Error('Vybraný vývojář neexistuje.');
+    }
+
+    const idPozorovatelu = [...new Set(vstup.id_pozorovatele)].filter((id) =>
+      uzivatele.some((u) => u.id_uzivatele === id && u.role === 'POZOROVATEL')
+    );
+    if (idPozorovatelu.length === 0) {
+      throw new Error('Musí být vybrán alespoň jeden člen pozorovacího týmu.');
+    }
+
     const cislo = String(dbs.ziskejZakazky().length + 1).padStart(3, '0');
     const novaZakazka: Zakazka = {
       id_zakazky: `ZAK-${cislo}`,
       nazev: vstup.nazev.trim(),
       id_zakaznika: vstup.id_zakaznika,
       id_manazera: manazer.id_subjektu,
-      id_vyvojare: vstup.id_vyvojare,
+      id_vyvojare: vyvojar.id_uzivatele,
       zjistene_problemy: '',
       stav: 'Nová',
       pocet_kol_uprav: 0,
@@ -180,9 +195,11 @@ export const zakazkyApi = {
     };
 
     dbs.ulozZakazku(novaZakazka);
-    dbs.priradPozorovatele({
-      id_uzivatele: vstup.id_pozorovatele,
-      id_zakazky: novaZakazka.id_zakazky,
+    idPozorovatelu.forEach((idPozorovatele) => {
+      dbs.priradPozorovatele({
+        id_uzivatele: idPozorovatele,
+        id_zakazky: novaZakazka.id_zakazky,
+      });
     });
 
     serviceTasks.odesliEmail(

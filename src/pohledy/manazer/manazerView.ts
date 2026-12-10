@@ -116,8 +116,8 @@ export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
           <select id="nz-vyvojar">${vyvojariOptions}</select>
         </div>
         <div class="form-group">
-          <label for="nz-pozorovatel">Člen pozorovacího týmu *</label>
-          <select id="nz-pozorovatel">${pozorovateleOptions}</select>
+          <label for="nz-pozorovatel">Členové pozorovacího týmu *</label>
+          <select id="nz-pozorovatel" multiple size="3">${pozorovateleOptions}</select>
         </div>
         <div class="form-group">
           <label for="nz-termin">Plánovaný termín pozorování *</label>
@@ -451,7 +451,10 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
     const nazev = (root.querySelector<HTMLInputElement>('#nz-nazev')?.value || '').trim();
     const id_zakaznika = root.querySelector<HTMLSelectElement>('#nz-zakaznik')?.value || '';
     const id_vyvojare = root.querySelector<HTMLSelectElement>('#nz-vyvojar')?.value || '';
-    const id_pozorovatele = root.querySelector<HTMLSelectElement>('#nz-pozorovatel')?.value || '';
+    const selectPozorovatele = root.querySelector<HTMLSelectElement>('#nz-pozorovatel');
+    const id_pozorovatele = selectPozorovatele
+      ? Array.from(selectPozorovatele.selectedOptions).map((option) => option.value)
+      : [];
     const terminRaw = root.querySelector<HTMLInputElement>('#nz-termin')?.value || '';
     const popis_mandatu = root.querySelector<HTMLInputElement>('#nz-popis')?.value || '';
 

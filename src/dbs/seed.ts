@@ -20,8 +20,28 @@ export function vytvorVychoziData(): DatabaseSchema {
         role: 'VYVOJAR',
       },
       {
+        id_uzivatele: 'u-vyvojar-2',
+        jmeno: 'Ing. Eva Novotná',
+        role: 'VYVOJAR',
+      },
+      {
+        id_uzivatele: 'u-vyvojar-3',
+        jmeno: 'Bc. Martin Černý',
+        role: 'VYVOJAR',
+      },
+      {
         id_uzivatele: 'u-pozorovatel-1',
         jmeno: 'Bc. Lukáš Dvořák',
+        role: 'POZOROVATEL',
+      },
+      {
+        id_uzivatele: 'u-pozorovatel-2',
+        jmeno: 'Mgr. Jana Horáková',
+        role: 'POZOROVATEL',
+      },
+      {
+        id_uzivatele: 'u-pozorovatel-3',
+        jmeno: 'Tomáš Král',
         role: 'POZOROVATEL',
       },
     ],
@@ -66,7 +86,7 @@ export function vytvorVychoziData(): DatabaseSchema {
         nazev: 'B2B portál objednávek',
         id_zakaznika: 'z-klient-2',
         id_manazera: 'u-manazer-1',
-        id_vyvojare: 'u-vyvojar-1',
+        id_vyvojare: 'u-vyvojar-2',
         zjistene_problemy: '',
         stav: 'Nová',
         pocet_kol_uprav: 0,
@@ -84,7 +104,9 @@ export function vytvorVychoziData(): DatabaseSchema {
     ],
     pozorovaci_tymy: [
       { id_uzivatele: 'u-pozorovatel-1', id_zakazky: 'ZAK-001' },
+      { id_uzivatele: 'u-pozorovatel-2', id_zakazky: 'ZAK-001' },
       { id_uzivatele: 'u-pozorovatel-1', id_zakazky: 'ZAK-002' },
+      { id_uzivatele: 'u-pozorovatel-3', id_zakazky: 'ZAK-002' },
     ],
     pozadavky: [
       {

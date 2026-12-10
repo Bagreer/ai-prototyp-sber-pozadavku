@@ -13,7 +13,7 @@ export type AppAkce =
       nazev: string;
       id_zakaznika: string;
       id_vyvojare: string;
-      id_pozorovatele: string;
+      id_pozorovatele: string[];
       termin_pozorovani: string;
       popis_mandatu: string;
     };

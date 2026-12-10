@@ -32,7 +32,26 @@ export const dbs = {
       return vychozi;
     }
     try {
-      return JSON.parse(raw) as DatabaseSchema;
+      const db = JSON.parse(raw) as DatabaseSchema;
+      const vychozi = vytvorVychoziData();
+      let upraveno = false;
+
+      vychozi.uzivatele.forEach((uzivatel) => {
+        if (!db.uzivatele.some((u) => u.id_uzivatele === uzivatel.id_uzivatele)) {
+          db.uzivatele.push(uzivatel);
+          upraveno = true;
+        }
+      });
+
+      vychozi.pozorovaci_tymy.forEach((tym) => {
+        if (!db.pozorovaci_tymy.some((t) => t.id_uzivatele === tym.id_uzivatele && t.id_zakazky === tym.id_zakazky)) {
+          db.pozorovaci_tymy.push(tym);
+          upraveno = true;
+        }
+      });
+
+      if (upraveno) this.ulozDb(db);
+      return db;
     } catch {
       const vychozi = vytvorVychoziData();
       this.ulozDb(vychozi);

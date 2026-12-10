@@ -35,6 +35,7 @@ export interface Zakazka {
   upominka_24h_odeslana: boolean;
   souhlasy_akci?: Record<string, RoleUzivatele[]>;
   pripominky_zadani?: string[];
+  historie_poznamek_uprav?: PoznamkaUpravyZadani[];
   odhad_tymovy?: string;
   odhad_dalsi?: string;
   odhad_poznamky?: string;
@@ -51,6 +52,11 @@ export interface OdhadRole {
 
 export interface PoznamkaProveditelnosti {
   autor_role: Extract<RoleUzivatele, 'MANAZER' | 'VYVOJAR'>;
+  text: string;
+}
+
+export interface PoznamkaUpravyZadani {
+  kolo: number;
   text: string;
 }
 

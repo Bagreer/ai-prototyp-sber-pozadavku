@@ -48,6 +48,13 @@ function overLzeUpravitPozadavky(idZakazky: string): void {
   }
 }
 
+function nactiPripominkyUprav(hodnoceni: string): string[] {
+  return hodnoceni
+    .split(/\r?\n/)
+    .map((pripominka) => pripominka.trim())
+    .filter(Boolean);
+}
+
 /**
  * Veřejná API vrstva. Odděluje pohledy a akce od přímého přístupu do `dbs`
  * a vynucuje kontrolu oprávnění (RBAC), stavový automat a servisní úlohy.
@@ -581,10 +588,15 @@ export const zakazkyApi = {
     if (!souhlasy.includes('MANAZER') || !souhlasy.includes('VYVOJAR')) {
       throw new Error('Předělávání zadání musí odsouhlasit manažer i vývojář.');
     }
-    if (!hodnoceniUprav.trim()) {
+    const pripominky = nactiPripominkyUprav(hodnoceniUprav);
+    if (pripominky.length === 0) {
       throw new Error('Hodnocení rozsahu dodatečných úprav je povinné.');
     }
-    zakazka.zjistene_problemy = `Kolo úprav #${zakazka.pocet_kol_uprav}: ${hodnoceniUprav.trim()}`;
+    zakazka.historie_poznamek_uprav = [
+      ...(zakazka.historie_poznamek_uprav || []),
+      ...pripominky.map((text) => ({ kolo: zakazka.pocet_kol_uprav, text })),
+    ];
+    zakazka.zjistene_problemy = `Kolo úprav #${zakazka.pocet_kol_uprav}: ${pripominky.join('\n')}`;
     dbs.ulozZakazku(zakazka);
   },
 
@@ -817,7 +829,11 @@ export const zakazkyApi = {
     const maNavrhOdhaduRoli = Boolean(zakazka.odhady_roli?.length);
     const navrhOdhatuRoli =
       akce === 'ODHADY' && !maNavrhOdhaduRoli ? validujOdhadyRoli(odhadyRole) : undefined;
-    if (akce === 'PREDELANI_ZADANI' && prvniSouhlas && !data.hodnoceni?.trim()) {
+    if (
+      akce === 'PREDELANI_ZADANI' &&
+      prvniSouhlas &&
+      nactiPripominkyUprav(data.hodnoceni || '').length === 0
+    ) {
       throw new Error('Před schválením předělávání zadejte hodnocení rozsahu úprav.');
     }
     if (!roleList.includes(role)) roleList.push(role);
@@ -838,7 +854,7 @@ export const zakazkyApi = {
         zakazka.specifikace_zadani =
           data.specifikace_zadani?.trim() || zakazka.specifikace_zadani;
       } else if (akce === 'PREDELANI_ZADANI') {
-        zakazka.zjistene_problemy = data.hodnoceni.trim();
+        zakazka.zjistene_problemy = nactiPripominkyUprav(data.hodnoceni).join('\n');
       }
     }
 

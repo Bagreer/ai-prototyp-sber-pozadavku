@@ -11,6 +11,11 @@ import {
   vykresliFormularOdhaduRoli,
   vykresliSouhrnOdhaduRoli,
 } from '../sdilene/odhadyRoliView';
+import {
+  pripojLogikuPoznamekUprav,
+  vykresliFormularPoznamekUprav,
+  vykresliHistoriiPoznamekUprav,
+} from '../sdilene/poznamkyUpravView';
 import { Zakaznik } from '../../types/domain';
 
 export function vykresliManazerPrehled(prehled: PrehledProRoliDto): string {
@@ -405,19 +410,26 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
       ${zakazka.zjistene_problemy
       ? `<div class="sub-box"><strong>Zjištěné problémy / připomínky:</strong> ${escapeHtml(
         zakazka.zjistene_problemy
-      )}</div>`
+      ).replace(/\r?\n/g, '<br>')}</div>`
       : ''
     }
+
+      ${vykresliHistoriiPoznamekUprav(
+        zakazka.pripominky_zadani || [],
+        zakazka.historie_poznamek_uprav || []
+      )}
 
       <div class="workflow-actions">
         ${zakazka.stav === 'V realizaci' && zakazka.pocet_kol_uprav > 0
       ? `
           <div class="sub-box">
             <strong>Krok UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
-            <div class="inline-form">
-              <input type="text" id="inp-hodnoceni-uprav" placeholder="Zhodnocení dopadu připomínek zákazníka..." />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-uc10">Odsouhlasit hodnocení úprav (UC-10)</button>
-            </div>
+            ${vykresliFormularPoznamekUprav(
+              'manazer',
+              'btn-uc10',
+              'Odsouhlasit hodnocení úprav (UC-10)',
+              'Zhodnocení dopadu připomínek zákazníka...'
+            )}
           </div>`
       : ''
     }
@@ -728,11 +740,14 @@ export function pripojLogikuManazera(root: HTMLElement, idZakazky?: string): voi
     });
   });
 
-  root.querySelector<HTMLButtonElement>('#btn-uc10')?.addEventListener('click', () => {
-    const hodnoceni = root.querySelector<HTMLInputElement>('#inp-hodnoceni-uprav')?.value || '';
+  pripojLogikuPoznamekUprav(root, 'manazer', 'btn-uc10', (pripominky) => {
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'PREDELANI_ZADANI', data: { hodnoceni } },
+      payload: {
+        id_zakazky: idZakazky,
+        akce: 'PREDELANI_ZADANI',
+        data: { hodnoceni: pripominky.join('\n') },
+      },
     });
   });
 

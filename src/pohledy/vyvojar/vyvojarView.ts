@@ -10,6 +10,11 @@ import {
   vykresliFormularOdhaduRoli,
   vykresliSouhrnOdhaduRoli,
 } from '../sdilene/odhadyRoliView';
+import {
+  pripojLogikuPoznamekUprav,
+  vykresliFormularPoznamekUprav,
+  vykresliHistoriiPoznamekUprav,
+} from '../sdilene/poznamkyUpravView';
 
 export function vykresliToBeModelView(): string {
   return `
@@ -180,14 +185,19 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
       <div class="card">
         <h3>Podklady z pozorování a schůzek (Read-only)</h3>
         <p><strong>Aktuální specifikace zadání:</strong><br/>${escapeHtml(
-    zakazka.specifikace_zadani
-  )}</p>
-        ${zakazka.zjistene_problemy
-      ? `<div class="sub-box"><strong>Zjištěné problémy / připomínky:</strong> ${escapeHtml(
-        zakazka.zjistene_problemy
-      )}</div>`
-      : ''
-    }
+          zakazka.specifikace_zadani
+        )}</p>
+        ${
+          zakazka.zjistene_problemy
+            ? `<div class="sub-box"><strong>Zjištěné problémy / připomínky:</strong> ${escapeHtml(
+                zakazka.zjistene_problemy
+              ).replace(/\r?\n/g, '<br>')}</div>`
+            : ''
+        }
+        ${vykresliHistoriiPoznamekUprav(
+          zakazka.pripominky_zadani || [],
+          zakazka.historie_poznamek_uprav || []
+        )}
 
         <h4>Záznamy z on-site pozorování (${zaznamy_pozorovani.length})</h4>
         <ul class="clean-list">
@@ -227,10 +237,12 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
       ? `
           <div class="sub-box">
             <strong>UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
-            <div class="inline-form">
-              <input type="text" id="dev-hodnoceni" placeholder="Technický dopad úprav..." />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc10">Odsouhlasit hodnocení úprav (UC-10)</button>
-            </div>
+            ${vykresliFormularPoznamekUprav(
+              'vyvojar',
+              'btn-dev-uc10',
+              'Odsouhlasit hodnocení úprav (UC-10)',
+              'Technický dopad úprav...'
+            )}
           </div>`
       : ''
     }
@@ -479,11 +491,14 @@ export function pripojLogikuVyvojare(root: HTMLElement, idZakazky?: string): voi
 
   if (!idZakazky) return;
 
-  root.querySelector<HTMLButtonElement>('#btn-dev-uc10')?.addEventListener('click', () => {
-    const hodnoceni = root.querySelector<HTMLInputElement>('#dev-hodnoceni')?.value || '';
+  pripojLogikuPoznamekUprav(root, 'vyvojar', 'btn-dev-uc10', (pripominky) => {
     dispatcher.dispatch({
       type: 'SCHVALIT_AKCI',
-      payload: { id_zakazky: idZakazky, akce: 'PREDELANI_ZADANI', data: { hodnoceni } },
+      payload: {
+        id_zakazky: idZakazky,
+        akce: 'PREDELANI_ZADANI',
+        data: { hodnoceni: pripominky.join('\n') },
+      },
     });
   });
 

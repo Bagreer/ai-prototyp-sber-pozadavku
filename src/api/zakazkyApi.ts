@@ -472,6 +472,13 @@ export const zakazkyApi = {
     if (zakazka.stav !== 'V realizaci' || zakazka.pocet_kol_uprav === 0) {
       throw new Error('Hodnocení dodatečných úprav se provádí po vrácení zadání zákazníkem.');
     }
+    const souhlasy = zakazka.souhlasy_akci?.PREDELANI_ZADANI || [];
+    if (!souhlasy.includes('MANAZER') || !souhlasy.includes('VYVOJAR')) {
+      throw new Error('Předělávání zadání musí odsouhlasit manažer i vývojář.');
+    }
+    if (!hodnoceniUprav.trim()) {
+      throw new Error('Hodnocení rozsahu dodatečných úprav je povinné.');
+    }
     zakazka.zjistene_problemy = `Kolo úprav #${zakazka.pocet_kol_uprav}: ${hodnoceniUprav.trim()}`;
     dbs.ulozZakazku(zakazka);
   },
@@ -641,12 +648,26 @@ export const zakazkyApi = {
       throw new Error('Akci může odsouhlasit pouze manažer nebo vývojář.');
     }
     const roleList = souhlasy[akce] || [];
+    const prvniSouhlas = roleList.length === 0;
+    if (akce === 'PREDELANI_ZADANI' && prvniSouhlas && !data.hodnoceni?.trim()) {
+      throw new Error('Před schválením předělávání zadejte hodnocení rozsahu úprav.');
+    }
     if (!roleList.includes(role)) roleList.push(role);
     souhlasy[akce] = roleList;
     zakazka.souhlasy_akci = souhlasy;
 
-    if (akce === 'ODHADY' && data.odhad_zdroju?.trim()) {
-      zakazka.odhad_zdroju = data.odhad_zdroju.trim();
+    if (prvniSouhlas) {
+      if (akce === 'ODHADY' && data.odhad_zdroju?.trim()) {
+        zakazka.odhad_zdroju = data.odhad_zdroju.trim();
+      } else if (akce === 'PROVEDTELNOST') {
+        zakazka.zjistene_problemy =
+          data.zjistene_problemy?.trim() || 'Bez kritických rozporů.';
+      } else if (akce === 'LADENI_ZADANI') {
+        zakazka.specifikace_zadani =
+          data.specifikace_zadani?.trim() || zakazka.specifikace_zadani;
+      } else if (akce === 'PREDELANI_ZADANI') {
+        zakazka.zjistene_problemy = data.hodnoceni.trim();
+      }
     }
 
     if (!roleList.includes('MANAZER') || !roleList.includes('VYVOJAR')) {
@@ -655,15 +676,18 @@ export const zakazkyApi = {
     }
 
     if (akce === 'PROVEDTELNOST') {
-      this.posouditUplnostAProveditelnost(relace, idZakazky, data.zjistene_problemy || 'Bez kritických rozporů.');
+      this.posouditUplnostAProveditelnost(relace, idZakazky, zakazka.zjistene_problemy);
     } else if (akce === 'LADENI_ZADANI') {
-      this.doladZadaniAPozadavky(relace, idZakazky, data.specifikace_zadani || zakazka.specifikace_zadani);
+      this.doladZadaniAPozadavky(relace, idZakazky, zakazka.specifikace_zadani);
     } else if (akce === 'SPOLECNA_SCHUZKA') {
       this.provedSpolecnouSchuzkuSeZakaznikem(relace, idZakazky, data.zapis || '');
     } else if (akce === 'PREDELANI_ZADANI') {
-      if (data.hodnoceni) this.zhodnotRozsahDodatecnychUprav(relace, idZakazky, data.hodnoceni);
+      this.zhodnotRozsahDodatecnychUprav(relace, idZakazky, zakazka.zjistene_problemy);
+      delete souhlasy.PREDELANI_ZADANI;
+      zakazka.souhlasy_akci = souhlasy;
+      dbs.ulozZakazku(zakazka);
     } else if (akce === 'ODHADY') {
-      this.dokonciVypracovaniOdhadu(relace, idZakazky, data.odhad_zdroju || zakazka.odhad_zdroju);
+      this.dokonciVypracovaniOdhadu(relace, idZakazky, zakazka.odhad_zdroju);
     } else if (akce === 'ZKOMPLETOVANI') {
       this.zkompletujPozadavky(relace, idZakazky);
     }

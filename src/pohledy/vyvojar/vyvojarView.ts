@@ -204,7 +204,7 @@ export function vykresliVyvojarDetail(detail: DetailZakazkyDto): string {
             <strong>UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
             <div class="inline-form">
               <input type="text" id="dev-hodnoceni" placeholder="Technický dopad úprav..." />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc10">Potvrdit (UC-10)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-dev-uc10">Odsouhlasit hodnocení úprav (UC-10)</button>
             </div>
           </div>`
             : ''

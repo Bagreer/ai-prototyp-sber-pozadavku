@@ -148,12 +148,13 @@ export function vykonatAkci(akce: AppAkce, relace: SessionData | null): Vysledek
     }
 
     case 'ZHODNOTIT_DODATECNE_UPRAVY': {
-      zakazkyApi.zhodnotRozsahDodatecnychUprav(
+      const vysledek = zakazkyApi.schvalitAkci(
         relace,
         akce.payload.id_zakazky,
-        akce.payload.hodnoceni
+        'PREDELANI_ZADANI',
+        { hodnoceni: akce.payload.hodnoceni }
       );
-      return { zprava: 'Rozsah dodatečných úprav byl zhodnocen (UC-10).' };
+      return { zprava: vysledek };
     }
 
     case 'ZKOMPLETUJ_POZADAVKY': {

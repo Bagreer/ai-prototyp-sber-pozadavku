@@ -327,7 +327,7 @@ export function vykresliManazerDetail(detail: DetailZakazkyDto): string {
             <strong>Krok UC-10: Zhodnocení rozsahu dodatečných úprav</strong>
             <div class="inline-form">
               <input type="text" id="inp-hodnoceni-uprav" placeholder="Zhodnocení dopadu připomínek zákazníka..." />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-uc10">Uložit hodnocení úprav (UC-10)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-uc10">Odsouhlasit hodnocení úprav (UC-10)</button>
             </div>
           </div>`
       : ''
